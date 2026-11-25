@@ -62,6 +62,7 @@
      Details live in the doc's "Current State" block, never here.
      Remove the line as the last commit on the branch before merge — a protected
      branch cannot be edited afterwards (git-rules.md, post-PR cleanup gate). -->
+- `85-chore-sac-alone-near-miss-diagnosis` — `docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis.md` — 정책 혼자 조종한 SAC 조준기가 빔 2~5 mm에서 멈추는 원인 재기
 
 ## Environment (repo slot)
 
