@@ -81,6 +81,21 @@ Management doc, registry row, `AGENTS.md` pointer.
 - A first `pytest` run reported 50 failures: after `uv sync --extra train` the worktree had no pytest, so the main checkout's (older package, no pyarrow) ran. Not a code problem. The measurement scripts imported this worktree's package (checked with `flytracker.__file__`).
 - Per-step traces (`runs/d85/*.npz`, 110 MB) are not committed.
 
+### docs: 정책 혼자 조종한 SAC 조준기가 실패한 원인 적기 (#85)
+> why: the measurement answers the three explanations; the team reads Korean
+#### Scope
+`docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis/result.md`, this doc.
+#### Changes
+- `result.md`: conclusion, method and its check, distance, counterfactual capture, what the error is made of, the scatter of the command, verdict on the three explanations, the other conditions, limits, follow-up candidates, re-run commands.
+#### Verification
+- Every number in the note was read from `data/tables.md`, `data/response.md` or `data/training-logs.md`; the derived ones were recomputed (1.25 mm at 1.8 m = 0.040°; 10.7 °/s at 0.0375° = 285 /s; action-change penalty at 51 and 30 °/s = 0.0007 per step; beam penalty 3 mm to 1.25 mm = 0.008 per step).
+- `ko-writing` `check.py`: no banned pattern, endings consistent; remaining warnings are the title's length and number density.
+- Added after the user's questions (2026-11-25): section "조준을 고칠 방향" (the radius stays 1.25 mm; magnified observation but one action scale; angular-acceleration actions, a re-set action penalty, conditions to train separately) and section "발사 규칙" (what `RuleAimer.wants_fire` checks, that it looks at the current instant only, and `fire_timing.py` / `data/fire-timing.md`: a shot fired on entry into the radius would hit 59 % of the time for the baseline and 43-56 % for v1, 89 % after 0.16 s inside).
+#### Notes
+- No cold-reader pass.
+- `fire_timing.py` uses the true beam distance, the rule an estimate from the observation; the traces were recorded with the fire action held off, so they give "would a shot fired here hit" for every instant, not what the rule did.
+- The reading of why the output scatters (exploration noise, no capture signal) is an interpretation and is labelled so in the note.
+
 ## Management Notes
 ### Follow-up Candidates
 - The capture radius stays 1.25 mm: it is the laser beam's radius (the user, 2026-11-25). The radius sweep here is a diagnostic only. A training-time radius curriculum (5 mm down to 1.25 mm) needs the user's explicit permission.
