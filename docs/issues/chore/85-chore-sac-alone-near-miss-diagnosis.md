@@ -63,6 +63,24 @@ Management doc, registry row, `AGENTS.md` pointer.
 - Type chore and Priority Medium were chosen by the agent: measurement with no behaviour change; it blocks nothing but informs the next aimer.
 - The session could not move into the new worktree (`EnterWorktree` accepts only `.claude/worktrees/`); it works there by absolute path.
 
+### chore: SAC 조준기의 조준 상태를 seed 200개에서 재기 (#85)
+> why: #51 judged the policy-alone conditions by capture count only; the cause needs the distance, the error's direction and the actions per step
+#### Scope
+`docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis/`: `measure_tracking.py`, `run_all.sh`, `analyze.py`, `response_curve.py`, `training_logs.py`, `data/`. No package code.
+#### Changes
+- `measure_tracking.py`: one aimer, seeds 20000-20199, 10 s each with the fire action held off; per step visibility, beam distance, error vector in the camera frame, fly's on-screen velocity, action, the rule tracker's action on the same observation, observed `target_rate` and `uv_fine`, the actor's mean and sd; per physics step visibility and beam distance. `--stochastic` samples actions as in training.
+- `run_all.sh`: baseline, the 12 models of #51, and the three `sac-beam` models again with `--stochastic`.
+- `analyze.py`: distance table, counterfactual capture (radius 1.25-10 mm x hold 0.05-0.15 s, version 5's rule applied to the trace), check against #51's gate files, lag / side / slow / fast split, action against the tracker, linear fit of the action. `response_curve.py`: correction by aim-error bin, error autocorrelation. `training_logs.py`: episode length, reward, entropy coefficient from tensorboard.
+- `data/`: `tables.md`, `response.md`, `training-logs.md`, `episodes.csv` (3,200 rows), `capture-grid.csv`.
+#### Verification
+- Check against #51 (radius 1.25 mm, hold 0.15 s): baseline 198/198 captures, 200/200 seeds agree, mean time 4.858 s both; `sac-beam-assist` 193 / 194 / 198 as in #51; `sac-angle-assist` 39 / 57 / 32 against 39 / 56 / 32; `sac-beam` 6 / 4 / 6 against 10 / 7 / 4 with 193-196 of 200 seeds agreeing (different machine; near misses flip, as #72 noted).
+- All 16 runs ended with exit code 0; no episode was captured (the script raises if one is).
+- `uv run pytest -q`: 220 passed, after `uv sync --all-extras` and `npm ci` in `viewer`.
+#### Notes
+- The first two launches were stopped: one to add `obs_rate` / `obs_fine`, one because `xargs -L 1` joined lines ending in a blank; `run_all.sh` now uses a plain job loop. Leftover processes of this session were stopped by pid.
+- A first `pytest` run reported 50 failures: after `uv sync --extra train` the worktree had no pytest, so the main checkout's (older package, no pyarrow) ran. Not a code problem. The measurement scripts imported this worktree's package (checked with `flytracker.__file__`).
+- Per-step traces (`runs/d85/*.npz`, 110 MB) are not committed.
+
 ## Management Notes
 ### Follow-up Candidates
 - The capture radius stays 1.25 mm: it is the laser beam's radius (the user, 2026-11-25). The radius sweep here is a diagnostic only. A training-time radius curriculum (5 mm down to 1.25 mm) needs the user's explicit permission.
