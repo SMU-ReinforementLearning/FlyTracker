@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 import gymnasium as gym
+import torch
 from _common import add_env_args, config_from_args, run_episode, summarize
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.monitor import Monitor
@@ -124,6 +125,21 @@ def main() -> None:
         help="이어서 학습할 실행 폴더나 모델 파일(.zip). 주면 새 모델을 만들지 않고 그 모델의 network, optimizer, "
         "entropy 계수에서 시작한다. replay buffer 는 비어 있고 step 은 0 부터 센다. 관측과 행동의 모양이 같아야 한다",
     )
+    p.add_argument(
+        "--init-warmup",
+        type=int,
+        default=0,
+        help="--init-from 과 함께 쓴다. 처음 이 step 동안은 불러온 정책의 행동으로 replay buffer 만 채우고 network 는 "
+        "고치지 않는다. 0 이면 알고리즘의 기본대로 무작위 행동 100 step 뒤부터 고친다. off-policy 알고리즘(sac, td3, dqn)에서만 쓴다",
+    )
+    p.add_argument(
+        "--init-critic-steps",
+        type=int,
+        default=0,
+        help="--init-warmup 과 함께 sac 에서 쓴다. warm-up 이 끝난 뒤 이 step 동안은 critic 만 고치고 actor 와 entropy 계수는 "
+        "그대로 둔다. 불러온 critic 은 다른 환경이나 다른 할인율의 값을 담고 있어서, 새 값에 맞춰진 뒤에 actor 를 고치게 한다",
+    )
+    p.add_argument("--gamma", type=float, default=None, help="할인율. 주지 않으면 알고리즘의 기본값(0.99)이나 불러온 모델의 값을 쓴다")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -183,6 +199,16 @@ def main() -> None:
         # 경로는 적지 않는다. 실행 이름과 모델 파일의 sha256 만 남긴다
         init_name = src.name if src.is_dir() else f"{src.parent.parent.name}/{src.stem}"
         algo_cfg["initFrom"] = {"run": init_name, "modelSha256": hashlib.sha256(init_zip.read_bytes()).hexdigest()}
+        if args.init_warmup:
+            algo_cfg["initFrom"]["warmupSteps"] = args.init_warmup
+        if args.init_critic_steps:
+            algo_cfg["initFrom"]["criticOnlySteps"] = args.init_critic_steps
+    if args.init_warmup and (not args.init_from or args.algo == "ppo"):
+        p.error("--init-warmup 은 --init-from 과 함께, off-policy 알고리즘에서만 쓴다")
+    if args.init_critic_steps and (not args.init_warmup or args.algo != "sac"):
+        p.error("--init-critic-steps 는 --init-warmup 과 함께, sac 에서만 쓴다")
+    if args.gamma is not None:
+        algo_cfg["gamma"] = args.gamma
     run = RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
@@ -193,10 +219,46 @@ def main() -> None:
     env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
-        model = ALGOS[args.algo].load(init_zip, env=env, device=args.device, tensorboard_log=tb_dir, verbose=0)
+        algo_class = ALGOS[args.algo]
+        if args.init_warmup:
+            # SB3 는 learning_starts 전에는 무작위 행동을 쓰고 network 를 고치지 않는다. 고치지 않는 것은 그대로 두고,
+            # 행동만 불러온 정책에서 뽑게 한다. 빈 buffer 로 바로 고치기 시작하면 불러온 정책이 곧 망가진다(#103).
+            # 저장한 모델 파일에는 class 가 들어가지 않으므로 원래 class 로 다시 불러올 수 있다.
+            critic_only_until = args.init_warmup + args.init_critic_steps
+
+            class NoStep(torch.optim.SGD):
+                """고치지 않는 optimizer. critic 만 고치는 동안 actor 와 entropy 계수의 optimizer 자리에 둔다."""
+
+                def step(self, closure=None):
+                    return None
+
+            class WarmStart(algo_class):
+                def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
+                    return super()._sample_action(0, action_noise, n_envs)
+
+                def train(self, gradient_steps, batch_size=64):
+                    if self.num_timesteps > critic_only_until:
+                        return super().train(gradient_steps, batch_size)
+                    # 저장할 때는 늘 원래 optimizer 가 들어 있도록, 고치는 동안에만 바꿔 끼운다
+                    real = self.actor.optimizer, self.ent_coef_optimizer
+                    self.actor.optimizer = NoStep(self.actor.parameters(), lr=1.0)
+                    if real[1] is not None:
+                        self.ent_coef_optimizer = NoStep([self.log_ent_coef], lr=1.0)
+                    try:
+                        return super().train(gradient_steps, batch_size)
+                    finally:
+                        self.actor.optimizer, self.ent_coef_optimizer = real
+
+            algo_class = WarmStart
+        model = algo_class.load(init_zip, env=env, device=args.device, tensorboard_log=tb_dir, verbose=0)
         model.set_random_seed(args.seed)
+        if args.init_warmup:
+            model.learning_starts = args.init_warmup
+        if args.gamma is not None:
+            model.gamma = args.gamma
     else:
-        model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0)
+        kwargs = {} if args.gamma is None else {"gamma": args.gamma}
+        model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
         run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
