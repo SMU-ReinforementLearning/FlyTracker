@@ -76,6 +76,18 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - SAC's first `learning_starts` (100) steps use random actions as in any run, and the first updates sample a nearly empty buffer. In the smoke run the 3-episode evaluation went from 3/3 to 2/3 after 1,500 steps; whether fine-tuning dips early is to be read from the real runs' curves, not from this.
 - No viewer row for `algo.initFrom` yet (follow-up candidate, with the results).
 
+### docs: fine-tuning한 조준기를 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the comparison rules have to exist before anything of this issue is trained or measured
+#### Scope
+`docs/issues/feature/103-feature-aimer-v2-finetune-env7/gate.md`, this doc.
+#### Changes
+- Gate: `v7-ft` (three v2 models trained 500,000 more steps under version 7) against aimer v2 on `time`, P >= 0.90, capture and per-model exclusions as in #101's Gate A. Baseline and truth files are the frozen ones of #91 and #101 (sha256 in the gate). Source models listed with sha256.
+- The reading for #101's diagnosis is declared before training (what the training curves should show, and what each outcome would mean).
+#### Verification
+- sha256 of the three v2 `model.zip` files taken from `FlyTracker-88/runs/g88/`; s0's equals the value the smoke run recorded in `algo.initFrom`.
+#### Notes
+- Threshold and exclusions were approved by the user for #101's Gate A; candidate, length and seeds are the agent's proposal, ordered by the user on 2026-11-27.
+
 ## Management Notes
 ### Follow-up Candidates
 - Fire learning on the best aimer after this gate (fire-only on a fixed aim, or one network continued from the aim with a rule-like fire start).
