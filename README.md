@@ -287,6 +287,12 @@ uv run python scripts/train.py --algo sac --control accel --fire rule --reward a
 uv run python scripts/train.py --algo sac --aim runs/<조준기 실행 id> --fire-prior rule --frame-stack 4 --reward misfire=1.0
 ```
 
+`--init-from 실행 폴더`를 주면 새 모델을 만들지 않고 그 폴더의 모델에서 이어서 학습한다(#103). checkpoint 파일(.zip)을 줘도 된다. network, optimizer, entropy 계수를 그대로 가져오고, replay buffer는 비운 채 step을 0부터 센다. 환경 옵션과 보상은 새 명령에 준 것을 쓰므로, 다른 환경 버전이나 다른 보상에서 이어 학습할 수 있다. 관측과 행동의 모양은 원래 모델과 같아야 해서 `--control`, `--fire`, `--frame-stack`은 원래 학습과 같게 준다. 다르면 오류를 내고 멈춘다. 어느 모델에서 시작했는지는 `config.json`의 `algo.initFrom`에 실행 이름과 모델 파일의 sha256으로 남는다.
+
+```sh
+uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --init-from runs/<조준기 실행 id>
+```
+
 학습 중 평가는 학습을 시작할 때와 그 뒤 일정 step마다 에피소드 몇 개를 저장하는 것이다. 간격은 `--eval-every`로 기본 20,000 step, 개수는 `--eval-episodes`로 기본 3개다. checkpoint는 그때마다 저장한 모델이다.
 
 학습 중 평가는 매번 같은 seed를 쓴다. 첫 에피소드가 `--eval-seed`(기본 10000)이고 다음 에피소드부터 하나씩 커진다. 조준기 agent를 규칙 초파리 상대로 학습하면 초파리 경로까지 같아서, checkpoint끼리 같은 초파리를 상대로 비교된다. 초파리 agent가 끼면 경로는 정책마다 달라지고, 같은 것은 시작 위치까지다. 학습을 시작할 때 저장한 에피소드는 viewer에 "학습 전"으로 나오고, 그 뒤 것은 "20,000 step"처럼 나온다.

@@ -13,6 +13,7 @@ DQN 은 조준기 쪽에서만 쓰고 이산 행동 6개로 학습한다. 나머
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import shutil
 from pathlib import Path
@@ -117,6 +118,12 @@ def main() -> None:
         default="none",
         help="--aim 과 함께 쓴다. rule 이면 정책의 값에 규칙의 판단을 ±0.5 로 더해서, 값이 0 일 때 규칙과 똑같이 쏜다",
     )
+    p.add_argument(
+        "--init-from",
+        default=None,
+        help="이어서 학습할 실행 폴더나 모델 파일(.zip). 주면 새 모델을 만들지 않고 그 모델의 network, optimizer, "
+        "entropy 계수에서 시작한다. replay buffer 는 비어 있고 step 은 0 부터 센다. 관측과 행동의 모양이 같아야 한다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -167,6 +174,15 @@ def main() -> None:
     }
     if args.aim:
         algo_cfg.update(aim=aims[0].label, firePrior=args.fire_prior)
+    init_zip = None
+    if args.init_from:
+        src = Path(args.init_from)
+        init_zip = src / "model.zip" if src.is_dir() else src
+        if not init_zip.is_file():
+            p.error(f"--init-from 에서 모델을 찾지 못했다: {init_zip}")
+        # 경로는 적지 않는다. 실행 이름과 모델 파일의 sha256 만 남긴다
+        init_name = src.name if src.is_dir() else f"{src.parent.parent.name}/{src.stem}"
+        algo_cfg["initFrom"] = {"run": init_name, "modelSha256": hashlib.sha256(init_zip.read_bytes()).hexdigest()}
     run = RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
@@ -176,7 +192,11 @@ def main() -> None:
 
     env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
-    model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0)
+    if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
+        model = ALGOS[args.algo].load(init_zip, env=env, device=args.device, tensorboard_log=tb_dir, verbose=0)
+        model.set_random_seed(args.seed)
+    else:
+        model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
         run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed

@@ -62,6 +62,20 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 #### Notes
 - No code in this commit.
 
+### feat: 학습을 기존 모델에서 이어 가는 옵션 넣기 (#103)
+> why: Scope 1 — fine-tuning needs `train.py` to start from an existing model
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--init-from <run folder or .zip>`: `ALGO.load(model, env=new env)` then `set_random_seed(--seed)`; `learn()` counts steps from 0 with an empty replay buffer. `algo.initFrom = {run, modelSha256}` in `config.json` (run name only, no path).
+- README: one paragraph and an example under the training options.
+#### Verification
+- Smoke (`runs/_ops103/smoke.sh`, 3,000 steps from v2 s0 under version 7, not a result): step-0 evaluation captures 3/3 (the loaded v2), training runs to the end, `config.json` has `envVersion` 7 and `initFrom` with the model's sha256 (9836be4f…), no local path in it. A model with another action shape (policy fire from a rule-fire model) stops with SB3's `ValueError: Observation spaces do not match`.
+- `pytest -q`: 288 passed (287 in the full run plus `tests/test_viewer_attitude.py` rerun after `npm ci`; it had failed only because the fresh worktree had no `viewer/node_modules`). No test trains from a model; the smoke run is the check.
+#### Notes
+- SAC's first `learning_starts` (100) steps use random actions as in any run, and the first updates sample a nearly empty buffer. In the smoke run the 3-episode evaluation went from 3/3 to 2/3 after 1,500 steps; whether fine-tuning dips early is to be read from the real runs' curves, not from this.
+- No viewer row for `algo.initFrom` yet (follow-up candidate, with the results).
+
 ## Management Notes
 ### Follow-up Candidates
 - Fire learning on the best aimer after this gate (fire-only on a fixed aim, or one network continued from the aim with a rule-like fire start).
