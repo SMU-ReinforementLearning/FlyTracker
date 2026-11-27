@@ -113,6 +113,18 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - The first version of the warm-up set a function on the model instance and failed at `model.save` (cannot pickle); the subclass replaced it.
 - No test trains from a model; the smoke script is the check.
 
+### docs: 할인율 0.999로 학습한 조준기를 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the first gate's candidate was stopped unmeasured; the next experiment needs its rules before training
+#### Scope
+`gate-gamma.md` (new), `gate.md` (closing note under Verdict), this doc.
+#### Changes
+- `gate-gamma.md`: `g999-scratch` (gate S) and `g999-ft` (gate F) against aimer v2 on `time`; `g99-ft` as the control; fine-tuning protocol (warm-up 50,000, critic-only 50,000) fixed without tuning; the reading of the four outcomes of the two fine-tuning conditions declared before training; selection rule if both gates pass.
+- `gate.md`: no verdict; what happened to its candidate and to the pilot; pointer to the replacement.
+#### Verification
+- Baseline and truth sha256 copied from #101's gate; source model sha256 from the first gate.
+#### Notes
+- What was known about the candidates when the gate was written is stated in it: the pilot (discount 0.99, no critic-only phase) and a 2,400-step smoke run.
+
 ## Management Notes
 ### Follow-up Candidates
 - Fire learning on the best aimer after this gate (fire-only on a fixed aim, or one network continued from the aim with a rule-like fire start).

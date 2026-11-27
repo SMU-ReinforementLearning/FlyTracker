@@ -83,4 +83,10 @@ Not a gate; written down so that the reading is not fitted afterwards.
 
 ## Verdict
 
-(not measured yet)
+**No verdict: the candidate was stopped and never measured.** (2026-11-27)
+
+The three runs were started as written and stopped by the agent after about 28,000 steps. The warm start was lost at once: training episode length was 470-500 of 500 from the first 2,000 steps on in all three runs, and the 25,000-step evaluations captured 0/3 each (3/3 at step 0). This is the case the section "Reading for #101's diagnosis" names as its own finding. No gate seed was measured, so nothing here was looked at before the replacement was written.
+
+A pilot then filled the buffer with the loaded policy first (10,000 and 50,000 steps): captures held during the filling and were lost within 10,000-20,000 steps of updates in all six runs.
+
+This gate is replaced by `gate-gamma.md` in this folder.
