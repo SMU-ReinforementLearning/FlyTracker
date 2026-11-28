@@ -7,6 +7,8 @@ The startle of the fly is an intended difficulty of env version 7 (user, 2026-11
 "numbers fall under version 7" as a defect. Both aimers are compared in the same environment each time; the question is
 why the same recipe learns less when it is trained under version 7.
 
+> **Correction, 2026-11-28 (#103).** The causal reading in "Answer" below did not survive its test. In #103 aimer v2 was trained further under version 7 with its replay buffer first filled by its own captures (50,000 steps) and its critic refitted before the actor moved (50,000 steps). It met captures throughout, and still lost them once the actor was updated: evaluations fell from 3/3 to 0-1/3 within 25,000 steps in all six runs, and the training return fell from -13 to -20 per episode to -33 or lower. So "training never experienced a capture" is true of `v7-rule` as measured here, but it is not why training under version 7 gives a worse aimer. Why SAC's updates degrade a capturing policy under version 7 is open. The measurements in this document stand. See `docs/issues/feature/103-feature-aimer-v2-finetune-env7/gate-gamma.md`.
+
 ## Answer
 
 `v7-rule` never learned to capture during training. Under version 7 the training episodes almost never ended in a

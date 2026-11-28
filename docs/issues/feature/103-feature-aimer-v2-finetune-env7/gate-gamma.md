@@ -92,4 +92,64 @@ For `g999-scratch` the discount reading predicts captures during training (mean 
 
 ## Verdict
 
-(not measured yet)
+Measured 2026-11-27 (UTC) on the training instance, commit 26f16c1. Bootstraps: `paired_bootstrap.py`, 10,000 resamples, seed 42, N = 200. All nine runs finished and were measured.
+
+### Measured (rule fly, seeds 20000-20199, three models pooled)
+
+| condition | capture | time (s) | shots/ep | grazes | wall shots | beam reaction off: capture / time |
+| --- | --- | --- | --- | --- | --- | --- |
+| aimer v2 (#91; reaction off from #101's diagnosis) | 0.843 | 4.851 | 7.06 | 5.928 | 0.252 | 0.982 / 2.611 |
+| `g999-scratch` | 0.000 | 10.000 | 0.27 | 0.155 | 0.103 | 0.033 / 9.884 |
+| `g999-ft` | 0.000 | 10.000 | 0.35 | 0.222 | 0.115 | 0.003 / 9.991 |
+| `g99-ft` (control) | 0.395 | 7.754 | 5.11 | 4.223 | 0.437 | 0.715 / 5.345 |
+
+Per model, capture / time: `g99-ft` s0 0.470 / 7.180, s1 0.180 / 9.089, s2 0.535 / 6.993. `g999-ft` and `g999-scratch`: every model 0.000 / 10.000.
+
+### Gate S — `g999-scratch` against v2 on `time`
+
+10.000 against 4.851, Δ +5.149, 95% CI [+4.825, +5.460], P(better) 0.000. Miss rate 1.000 against 0.157, P(fewer misses) 0.000. Every model P 0.000. **Reject**; the capture exclusion fires.
+
+### Gate F — `g999-ft` against v2 on `time`
+
+10.000 against 4.851, Δ +5.149, 95% CI [+4.825, +5.460], P(better) 0.000. Miss rate 1.000 against 0.157, P(fewer misses) 0.000. Every model P 0.000. **Reject**; the capture exclusion fires.
+
+Reported: `g99-ft` against v2 on `time` 7.754 against 4.851, Δ +2.903 [+2.576, +3.233], P 0.000; per model +2.329, +4.238, +2.142, P 0.000 each.
+
+**Aimer v2 stays. There is no aimer v3.**
+
+### Training curves (mean over five equal parts of training)
+
+| run | episode length (of 500) | episode reward | final evaluation |
+| --- | --- | --- | --- |
+| `g999-scratch` s0 | 500, 500, 500, 500, 500 | -63, -68, -73, -73, -73 | 0/3 |
+| `g999-scratch` s1 | 500, 500, 500, 500, 500 | -60, -45, -38, -37, -37 | 0/3 |
+| `g999-scratch` s2 | 500, 500, 500, 500, 500 | -67, -55, -62, -69, -73 | 0/3 |
+| `g999-ft` s0 | 269, 438, 500, 500, 500 | -16, -48, -63, -63, -63 | 0/3 |
+| `g999-ft` s1 | 352, 464, 500, 500, 500 | -20, -53, -72, -74, -71 | 0/3 |
+| `g999-ft` s2 | 296, 436, 499, 500, 500 | -13, -41, -62, -57, -62 | 0/3 |
+| `g99-ft` s0 | 269, 400, 421, 420, 410 | -16, -32, -37, -39, -37 | 3/3 |
+| `g99-ft` s1 | 352, 464, 499, 491, 488 | -20, -44, -54, -53, -45 | 0/3 |
+| `g99-ft` s2 | 296, 424, 448, 496, 498 | -13, -31, -37, -54, -33 | 3/3 |
+
+The first part of each fine-tuning run is the warm-up and the critic-only phase, in which the loaded v2 acts unchanged: episode length 269-352, reward -13 to -20. Evaluations stayed 3/3 through step 100,000 in all six fine-tuning runs and fell at step 125,000, the first checkpoint after the actor began to be updated.
+
+### Reading declared before training
+
+- `g99-ft`: final evaluation captures in two of three runs, but the mean training episode length in the last fifth is 410, 488, 498, not below 400 in any run -> **loses captures**.
+- `g999-ft`: **loses captures** (0/3 in every run, episode length 500).
+- Row of the table: loses / loses -> **neither reading holds for fine-tuning; reported as open.**
+- `g999-scratch`: the discount reading predicted captures during training; episode length stayed at 500 in all three runs. **The prediction failed.**
+
+### What this does and does not show
+
+- The discount hypothesis is not supported. Discount 0.999 did worse than 0.99 in both forms. It is not cleanly refuted either: with 0.999 SAC did not even learn to keep the fly in view in two of three from-scratch runs (reward -73; `v7-rule` reached about -27), so these runs say that SAC with discount 0.999 learns little here, not what a longer horizon would prefer.
+- A misfitted critic at the start is not the whole cause of the pilot's collapse: with 50,000 critic-only steps the evaluations still fell within 25,000 steps of actor updates.
+- New and measured: fine-tuning made the policy worse by SAC's own measure. The loaded v2, acting with sampled actions under version 7, earned -13 to -20 per training episode; after 400,000 steps of updates the same runs earned -33 to -45 (`g99-ft`). The updates did not find a policy that pays better without capturing; they lost a policy that paid better. So "not capturing is what the reward prefers" does not hold for this reward as measured, and #101's "captures were never met" does not hold either: these runs met captures for 100,000 steps and for some time after.
+- Open: why SAC's policy improvement degrades a capturing policy under version 7. Not measured here. Candidates: the value of states near the fly is sharply two-valued under version 7 (a shot either captures or sends the fly away) and the critic's error there misleads the actor; or the entropy-regularised policy's noise is enough to turn captures into grazes once the actor moves at all.
+- `g99-ft` is also worse than v2 with the beam reaction off (0.715 against 0.982): training under version 7 cost skill against the easy fly as well, as with `v7-rule`.
+
+### Neural fly (reported; 60 episodes, seeds 20000-20059)
+
+`g99-ft` s0, s1, s2: stimulus off 0.933 / 4.830 s, 0.500 / 7.734 s, 0.917 / 4.943 s; stimulus on 0.967 / 4.204 s, 0.500 / 7.202 s, 0.900 / 4.415 s. `g999-ft` and `g999-scratch`: 0.000 / 10.000 s in every model and both settings.
+
+Deployed gate: none.
