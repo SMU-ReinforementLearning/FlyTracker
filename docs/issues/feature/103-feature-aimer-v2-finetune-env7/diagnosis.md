@@ -118,6 +118,50 @@ Not shown by this: that fine-tuning with a mean target keeps the captures. That 
 mean` option and its own gate). The pilot, which had no critic-only phase, also lost captures; the same pessimism would
 act there while the actor trains, but that is an inference.
 
+## Follow-up 2: the mean target did not keep the captures; what the policies do instead
+
+Added 2026-11-28 after `gate-mean.md` (both gates rejected). The min target's pessimism above is real, but it is **not
+the cause** of the loss: with the mean target the critic is calibrated through the critic-only phase and the captures
+are still gone within 25,000 steps of actor updates, the critic then erring the other way (q0 -4 to -6 against a real
+-14 to -15). The "Answer" above stands as a measurement of the critic and is withdrawn as the explanation.
+
+`diagnosis/behaviour.py`, no training, 20-40 episodes from seed 20000, single runs (v2 = `step_0000000.zip` of
+`mean-ft-s<k>`; outputs `runs/_diag103/behaviour/`, gitignored):
+
+| model, actions | capture | shots / grazes per episode | action std within 5 mm / elsewhere | G0 |
+| --- | --- | --- | --- | --- |
+| v2 s0, sampled | 0.85-0.90 | 8.3 / 7.1 | 0.057 / 0.44 | -8.4 |
+| v2 s0, deterministic | 0.925 | 6.7 / 5.6 | | -8.4 |
+| v2 s0, sampled, fire rule off | 0 | 0 / 0 | | -10.2 |
+| v2 s1, sampled; fire rule off | 0.45; 0 | 12.6 / 11.3; 0 / 0 | | -9.05; -9.4 |
+| `mean-scratch` s1 final, deterministic | 0.70 | 8.0 / 6.6 | 0.105 / 0.23 | -8.1 |
+| `mean-scratch` s1 final, sampled | 0.05 | 25.0 / 22.6 | 0.120 / 0.24 | -9.8 |
+| `mean-scratch` s2 final, deterministic; sampled | 0.73; 0.13 | 7.0 / 5.6; 20.8 / 18.4 | 0.108 / 0.22 | -8.9; -10.3 |
+| `mean-scratch` s0 final, sampled | 0.00 | 19.4 / 16.6 | | -10.0 |
+| `mean-ft-c` s0 final, sampled | 0.20 | 15.4 / 13.3 | | -10.5 |
+| `mean-ft` s0 at 75,000; 125,000; final, sampled | 0.10; 0.00; 0.00 | 4.2 / 3.4; 0.4 / 0.2; 8.9 / 6.8 | | -11.5; -12.4; -13.1 |
+| `mean-ft-c` s0 at 125,000, sampled | 0.05 | 2.0 / 1.7 | | -13.7 |
+
+1. **The sampling noise removes the captures of models trained under version 7.** The same `mean-scratch` model
+   captures 0.70-0.73 deterministically and 0.05-0.13 with its own noise; v2 loses almost nothing (0.925 against
+   0.85-0.90). Near the fly v2's noise is half as large. Training acts with the noise, so training episodes hold almost
+   no captures (episode length 482-488) although the measured, deterministic policy captures.
+2. **The capture is a small part of what SAC optimises.** v2's G0 of -8.4 is lost -7.6 (the search before the fly is in
+   view), beam -1.4, time -0.8, action change -0.2, capture +1.6. With the fire rule off (same aim, no shot, no
+   startle, no capture) G0 is -10.2 (s0) and -9.4 against -9.05 (s1): shooting is worth 0.35-1.8, all of it the capture
+   term, against critic errors of 5-10.
+3. **A graze costs nothing in the shaping terms.** Per-step reward in the 25 steps before a grazing shot and the 25
+   after: -0.043 before, -0.035 after for v2, and no worse after in any model. The only cost of a graze is the capture
+   that did not happen. "The reward prefers not to touch the fly" is not supported.
+4. **After the collapse the beam is far away, not hovering beside the fly.** `mean-ft` s0 at 125,000: beam beyond
+   20 mm in 69% of steps, 0.38 shots per episode; `mean-ft-c` s0 at 125,000: fly out of view in 74% of steps.
+
+Reading (the agent's, not measured as a cause): under version 7 a shot spoiled by noise startles the fly; with no
+captures in the data nothing pushes the noise down near the fly (training under version 6 did, to 0.057), and the
+capture term is too small to stand out from the critic's error. This accounts for training from scratch falling short
+of v2 and for captures not coming back after fine-tuning collapses. It does not account for the first departure in
+fine-tuning (point 4), which is still open. `gate-noise.md` tests both points by training.
+
 ## Limits
 
 30 episodes per checkpoint, three runs, one condition (`g99-ft`). Checkpoints exist every 25,000 steps, so "within
