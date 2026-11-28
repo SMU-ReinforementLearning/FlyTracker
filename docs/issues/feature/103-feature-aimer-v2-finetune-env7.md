@@ -38,6 +38,10 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-11-28 — NEXT EXPERIMENT ORDERED: after the report of the diagnosis the user said "고친 fine-tuning 시도해봐". The agent reads it, as before, as approval of what the run needs: committing the diagnosis it rests on, a `--critic-target mean` option in `scripts/train.py`, a new gate (`gate-mean.md`) written before training, and renting one vast.ai instance (about 10 hours, about $1). Verdict commits go through the review; push, PR and merge are not granted.
+
+2026-11-28 — VALUE CHECK MEASURED AND COMMITTED: `diagnosis.md` in this issue's folder. The critic-only phase drove the critic about 5 too low for v2's own behaviour (the loaded critic had been calibrated); the actor then moved and the real discounted return fell. Why the critic drifts is open. Verdict commit: 109e011.
+
 2026-11-27: issue registered by `issue-start` after the user said "머지까지 하고 다음 실험 진행해" (#101 merged as PR #102, 437efe2). Earlier the same day: "v2를 fine-tuning 하는 거로 학습 진행해봐". The agent's proposal of 500,000 steps and 3 seeds was shown twice and not objected to; it is used.
 
 The agent reads "다음 실험 진행해" as approval of what the training needs: the seed commit, the `--init-from` commit, the gate commit and renting one vast.ai instance (about 5 hours, well under $1). Verdict and documentation commits go through the review gate again. Push, PR and merge are not granted for this branch.
@@ -151,6 +155,20 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - Training curves from the fetched TensorBoard logs with #101's `diagnosis/curves.py`.
 #### Notes
 - Attempt 1 (plain `--init-from`) was the agent's design error: the risk of updating on an empty buffer was noted in the work log and the run was started anyway. It cost about 15 minutes; the user had asked for logs to be read before waiting, which is how it was caught.
+
+### docs: critic이 본 가치와 실제 보상을 견줘 fine-tuning이 포획을 잃은 원인 재기 (#103)
+> why: the user ordered the measurement without training ("commit하고 학습 없이 재는 방법부터 진행해", 2026-11-28). Committed when the user ordered the experiment that rests on it ("고친 fine-tuning 시도해봐").
+#### Scope
+`docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis.md`, `diagnosis/value_check.py`, `diagnosis/value_pairs.py`, `diagnosis/critic_refit.py`, this doc.
+#### Changes
+- `value_check.py`: rolls a checkpoint out in its training environment with sampled actions and compares the critic's value with the realised discounted return; `value_pairs.py`: paired bootstrap of the start return between two checkpoints.
+- `diagnosis.md`: the loaded critic was calibrated under version 7 (q0 - G0 within 0.6); critic-only training moved it about 5 too low for v2's own behaviour; the real discounted return fell 2.0 to 4.6 once the actor was updated (P(higher) 0.000 in each run); by step 500,000 the discounted return is within 0.5 to 1.3 of v2 while the captures are not back.
+#### Verification
+- `runs/_ops103/vc.sh g99-ft-s{0,1,2} 30 50000 75000 100000 125000` and `... 500000`; outputs in `runs/_diag103/value/` (gitignored). Rollouts at 50,000, 75,000 and 100,000 are identical (same capture and return), which confirms the actor was frozen there.
+- Follow-up ordered by the user ("진행해봐"): `diagnosis/critic_refit.py` (`runs/_ops103/refit.sh collect|fit`), 50,000 transitions of each v2 model, 30,000 critic updates. Min target: q0 falls 2.5 to 3.4 in all three; mean target: within 0.7 of the real return; own target (s0 only): -9.62 against -9.52. Buffers and outputs in `runs/_diag103/refit/` (gitignored).
+#### Notes
+- The drift is caused by the clipped double-Q target (measured). Where the two critics disagree is not measured, and no training run with a mean target exists.
+- The Korean presentation document (`hard-env-from-scratch.md`) still says the cause is unknown; update it with this result after the review.
 
 ## Management Notes
 ### Follow-up Candidates
