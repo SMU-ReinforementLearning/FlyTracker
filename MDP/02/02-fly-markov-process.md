@@ -1,6 +1,6 @@
 # 02. 초파리와 Markov process
 
-> [01](01-camera-markov-process.md)의 카메라에 초파리를 더해 Markov process를 정의합니다. 그림은 [그림 지침](02-figures.md)대로 만들어 `figures/`에 넣으면 나타납니다.
+> [01](../01/01-camera-markov-process.md)의 카메라에 초파리를 더해 Markov process를 정의합니다. 그림은 [그림 지침](02-figures.md)대로 만들어 `figures/`에 넣으면 나타납니다.
 
 ## 1. 문제 상황
 

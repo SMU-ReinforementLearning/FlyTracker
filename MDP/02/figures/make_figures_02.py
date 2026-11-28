@@ -1,9 +1,9 @@
 """02-fly-markov-process.md의 그림 열두 장을 만든다.
 
-    python docs/mdp-v1/figures/make_figures_02.py            # SVG 열두 장을 이 폴더에 쓴다
-    python docs/mdp-v1/figures/make_figures_02.py --png DIR  # 확인용 PNG도 DIR에 쓴다
+    python MDP/02/figures/make_figures_02.py            # SVG 열두 장을 이 폴더에 쓴다
+    python MDP/02/figures/make_figures_02.py --png DIR  # 확인용 PNG도 DIR에 쓴다
 
-그림의 내용과 값은 docs/mdp-v1/02-figures.md를 따른다. 설정, 색, 시간선 함수는 make_figures.py의 것을 쓴다.
+그림의 내용과 값은 MDP/02/02-figures.md를 따른다. 설정, 색, 시간선 함수는 make_figures.py의 것을 쓴다.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent.parent / "01" / "figures"))
 
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
