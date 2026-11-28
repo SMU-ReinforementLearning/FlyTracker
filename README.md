@@ -299,6 +299,8 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--critic-target`은 SAC가 다음 상태의 값을 두 critic에서 어떻게 잡을지 정한다. 기본값 `min`은 두 값 중 작은 쪽을 쓰는 SAC의 원래 방식이다. `mean`은 두 값의 평균을 쓴다. 환경 버전 7에서는 `min`으로 critic을 고치면 포획하는 정책의 값이 실제보다 낮게 내려간다. `mean`을 주면 `algo.criticTarget`에 남는다.
 
+`--target-entropy`는 SAC의 entropy 목표다. 주지 않으면 SB3의 기본값인 −(행동 차원 수)나 불러온 모델의 값을 쓴다. 낮출수록 학습 중 행동에 섞이는 noise가 작아진다. 준 값은 `algo.targetEntropy`에 남는다.
+
 ```sh
 uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --gamma 0.999 --init-from runs/<조준기 실행 id> --init-warmup 50000 --init-critic-steps 50000
 ```

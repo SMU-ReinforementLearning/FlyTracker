@@ -146,6 +146,13 @@ def main() -> None:
         default="min",
         help="sac 에서 다음 상태의 값을 두 critic 에서 어떻게 잡나. min 은 작은 쪽(SAC 의 원래 방식), mean 은 두 값의 평균",
     )
+    p.add_argument(
+        "--target-entropy",
+        type=float,
+        default=None,
+        help="sac 의 entropy 목표. 주지 않으면 SB3 의 기본값(-행동 차원 수)이나 불러온 모델의 값을 쓴다. "
+        "낮출수록 학습 중 행동에 섞이는 noise 가 작아진다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -219,6 +226,10 @@ def main() -> None:
         if args.algo != "sac":
             p.error("--critic-target mean 은 sac 에서만 쓴다")
         algo_cfg["criticTarget"] = args.critic_target
+    if args.target_entropy is not None:
+        if args.algo != "sac":
+            p.error("--target-entropy 는 sac 에서만 쓴다")
+        algo_cfg["targetEntropy"] = args.target_entropy
     run =RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
@@ -288,8 +299,12 @@ def main() -> None:
             model.learning_starts = args.init_warmup
         if args.gamma is not None:
             model.gamma = args.gamma
+        if args.target_entropy is not None:
+            model.target_entropy = args.target_entropy
     else:
         kwargs = {} if args.gamma is None else {"gamma": args.gamma}
+        if args.target_entropy is not None:
+            kwargs["target_entropy"] = args.target_entropy
         model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
