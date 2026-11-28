@@ -140,6 +140,12 @@ def main() -> None:
         "그대로 둔다. 불러온 critic 은 다른 환경이나 다른 할인율의 값을 담고 있어서, 새 값에 맞춰진 뒤에 actor 를 고치게 한다",
     )
     p.add_argument("--gamma", type=float, default=None, help="할인율. 주지 않으면 알고리즘의 기본값(0.99)이나 불러온 모델의 값을 쓴다")
+    p.add_argument(
+        "--critic-target",
+        choices=("min", "mean"),
+        default="min",
+        help="sac 에서 다음 상태의 값을 두 critic 에서 어떻게 잡나. min 은 작은 쪽(SAC 의 원래 방식), mean 은 두 값의 평균",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -209,7 +215,11 @@ def main() -> None:
         p.error("--init-critic-steps 는 --init-warmup 과 함께, sac 에서만 쓴다")
     if args.gamma is not None:
         algo_cfg["gamma"] = args.gamma
-    run = RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
+    if args.critic_target != "min":
+        if args.algo != "sac":
+            p.error("--critic-target mean 은 sac 에서만 쓴다")
+        algo_cfg["criticTarget"] = args.critic_target
+    run =RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
         (run.dir / "aim").mkdir()
@@ -218,8 +228,30 @@ def main() -> None:
 
     env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
+    algo_class = ALGOS[args.algo]
+    if args.critic_target == "mean":
+        # SAC 는 다음 상태의 값을 두 critic 중 작은 쪽으로 잡는다. 환경 버전 7 에서는 이 때문에 포획하는 정책의 값이
+        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 두 값의 평균을 내는 것으로 바꿔 끼운다.
+        class MeanOfCritics(torch.nn.Module):
+            def __init__(self, inner):
+                super().__init__()
+                self.inner = inner
+
+            def forward(self, obs, actions):
+                q = torch.cat(self.inner(obs, actions), dim=1).mean(dim=1, keepdim=True)
+                return q, q
+
+        class MeanTarget(algo_class):
+            def train(self, gradient_steps, batch_size=64):
+                real = self.critic_target
+                self.critic_target = MeanOfCritics(real)
+                try:
+                    return super().train(gradient_steps, batch_size)
+                finally:
+                    self.critic_target = real
+
+        algo_class = MeanTarget
     if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
-        algo_class = ALGOS[args.algo]
         if args.init_warmup:
             # SB3 는 learning_starts 전에는 무작위 행동을 쓰고 network 를 고치지 않는다. 고치지 않는 것은 그대로 두고,
             # 행동만 불러온 정책에서 뽑게 한다. 빈 buffer 로 바로 고치기 시작하면 불러온 정책이 곧 망가진다(#103).
@@ -258,7 +290,7 @@ def main() -> None:
             model.gamma = args.gamma
     else:
         kwargs = {} if args.gamma is None else {"gamma": args.gamma}
-        model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
+        model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
         run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed

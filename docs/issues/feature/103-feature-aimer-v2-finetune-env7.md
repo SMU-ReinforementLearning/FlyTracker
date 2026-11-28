@@ -170,6 +170,30 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - The drift is caused by the clipped double-Q target (measured). Where the two critics disagree is not measured, and no training run with a mean target exists.
 - The Korean presentation document (`hard-env-from-scratch.md`) still says the cause is unknown; update it with this result after the review.
 
+### feat: SAC가 다음 상태의 값을 두 critic의 평균으로 잡는 옵션 넣기 (#103)
+> why: `diagnosis.md` — the min of two target critics drives the value of a capturing policy down under version 7; the next experiment trains with the mean
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--critic-target min|mean` (SAC only, default `min`). With `mean`, a subclass swaps `critic_target` during `train()` for a module that returns the mean of the two target critics twice, so SB3's `min` over them is the mean; the real target network is put back after each call (polyak updates act on its parameters, saved models hold the plain network). Works from scratch and with `--init-from`. `config.json`: `algo.criticTarget` when not `min`.
+- README: one paragraph.
+#### Verification
+- Smoke (`runs/_ops103/smoke4.sh`, not a result): fine-tuning from v2 s0 with warm-up 600 and `mean`: actor, critic and target equal the source through step 400 and change from 800 on (target network is updated); checkpoints load with plain `SAC`, `critic_target` is `ContinuousCritic`; from scratch, `mean` and `min` with the same seed give different critics; `criticTarget` recorded.
+- `pytest -q`: 288 passed.
+#### Notes
+- The actor's loss still uses the smaller of the two critics at the sampled action (SB3 as it is); only the bootstrap target changes, which is what `critic_refit.py` measured.
+
+### docs: critic 값을 평균으로 잡은 학습을 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the corrected fine-tuning needs its rules before training
+#### Scope
+`gate-mean.md` (new), this doc.
+#### Changes
+- `mean-ft` (gate M: v2 continued under version 7, warm-up 50,000, no critic-only phase, mean target), `mean-scratch` (gate S: from scratch, mean target), `mean-ft-c` (reported: as `mean-ft` plus 50,000 critic-only steps). Baseline, metric, threshold and exclusions as in `gate-gamma.md`. The reading for the diagnosis is declared before training.
+#### Verification
+- Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
+#### Notes
+- `mean-scratch` was added by the agent: it costs nothing extra on the same instance and tests whether the same pessimism explains #101's `v7-rule`. It doubles the wall time (about 10 hours instead of 5); the fine-tuning results can be read at about 5 hours.
+
 ## Management Notes
 ### Follow-up Candidates
 - Fire learning on the best aimer after this gate (fire-only on a fixed aim, or one network continued from the aim with a rule-like fire start).
