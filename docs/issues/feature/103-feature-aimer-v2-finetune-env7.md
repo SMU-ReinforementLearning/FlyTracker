@@ -38,6 +38,8 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-11-28 — GATE `gate-mean.md` WRITTEN (option commit 13da1c2). Next: bundle from the gate commit, rent one vast.ai instance, train 9 runs (`mean-ft`, `mean-ft-c`, `mean-scratch` × seeds 0-2) with `runs/_ops103/remote_run_mean.sh`, read status and logs early.
+
 2026-11-28 — NEXT EXPERIMENT ORDERED: after the report of the diagnosis the user said "고친 fine-tuning 시도해봐". The agent reads it, as before, as approval of what the run needs: committing the diagnosis it rests on, a `--critic-target mean` option in `scripts/train.py`, a new gate (`gate-mean.md`) written before training, and renting one vast.ai instance (about 10 hours, about $1). Verdict commits go through the review; push, PR and merge are not granted.
 
 2026-11-28 — VALUE CHECK MEASURED AND COMMITTED: `diagnosis.md` in this issue's folder. The critic-only phase drove the critic about 5 too low for v2's own behaviour (the loaded critic had been calibrated); the actor then moved and the real discounted return fell. Why the critic drifts is open. Verdict commit: 109e011.
