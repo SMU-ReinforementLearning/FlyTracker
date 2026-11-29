@@ -77,4 +77,4 @@ Limits known now: fresh critics get the same 50,000 critic-only steps as a loade
 
 ## Verdict
 
-(not measured yet)
+**Not measured. The runs were stopped on the user's order at 2026-11-29 22:06 UTC, about 40 minutes after they started (21:26 UTC), so that the work goes to issue #108.** None of the 24 runs finished and no candidate was measured on the gate seeds, so no candidate is adopted or rejected by this gate, and none of the declared readings was evaluated. The training evaluations seen before the stop (3 episodes each, at most 175,000 steps) are not evidence for either side. If the gate is run again, it starts from zero under the same declaration; the partial runs on the instance are not fetched.
