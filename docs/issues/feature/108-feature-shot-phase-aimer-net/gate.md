@@ -72,6 +72,19 @@ The agent's expectation, written so it can be checked: no candidate passes; `sho
 
 Limits known now: one training setup (default SAC, default reward, 500,000 steps); the policy acts on every step and only about one step in six is inside a shot; the scale is a hard bound on what the correction can do.
 
+## Confirmation result
+
+Measured 2026-11-29 (UTC), after this document was committed (4efcf52), on seeds 40000-40199, files in `confirm/` (`truth.csv` is the zero truth for these ids; sha256 of `v2.csv` 08e94fa5..., of `v2-shot-rule.csv` 86882915...).
+
+| | capture | time | misfires / episode | grazes | wall shots |
+| --- | --- | --- | --- | --- | --- |
+| aimer v2 | 0.815 (0.875, 0.770, 0.800) | 5.126 s | 6.992 | 6.632 | 0.327 |
+| v2 + shot-rule | 0.913 (0.940, 0.890, 0.910) | 4.234 s | 5.095 | 4.995 | 0.088 |
+
+Paired bootstrap, 10,000 resamples, seed 42: `time` delta -0.892 s, 95% CI [-1.084, -0.707], P(better) 1.000; miss rate delta -0.098, 95% CI [-0.128, -0.070], P(better) 1.000.
+
+**Confirmed: aimer v2 with the rule tracker turning during the shot is better than aimer v2 under version 7 (rule fly).** It holds for each of the three v2 models. Not measured here: the neural fly, and the beam reaction off.
+
 ## Verdict
 
 (not measured yet)

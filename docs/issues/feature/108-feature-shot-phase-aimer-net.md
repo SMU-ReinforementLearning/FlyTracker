@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-29 22:00 UTC — CONFIRMED on unused seeds: v2 + shot-rule 0.913 / 4.234 s against v2 0.815 / 5.126 s, P 1.000 (`gate.md`, "Confirmation result"). RUNNING: the 9 training runs of `gate.md` on vast.ai instance **63224210** (rented for #103; this issue uses `/root/ft108`, its own venv, bundle of commit 4efcf52; setup: 66 tests passed, env 7, `flytracker` imported from `/root/ft108`; 9 training processes confirmed 21:48 UTC). SSH target: `../FlyTracker-103/runs/_ops103/ssh_target.txt`. Fetch with `bash runs/_ops108/fetch.sh` when `/root/ft108/state/RESULTS_READY` exists (verifies sha256, 9 models, 36 outputs, gate hashes; copies gate CSVs into `gate/`; does NOT destroy the instance, #103's `fetch_rem.sh` does when its own runs are done, so this fetch must come first). Then `bash runs/_ops108/boot.sh` for the bootstraps against v2 + shot-rule and v2. The timestamps of the entry below (22:30) were a guess; this entry's time is from the instance's clock.
+
 2026-11-29 22:30 UTC — Code, tests and `gate.md` committed locally (three commits, none pushed; the user said "진행해" to starting this issue, and the agent reads the local commits as covered by that; push and PR are not). Next: measure the declared confirmation on seeds 40000-40199 (`runs/_ops108/confirm.sh`), upload the bundle to the instance rented for #103 (63224210, spare cores) into `/root/ft108` with its own venv, train the 9 runs, fetch before that instance is destroyed (#103's `fetch_rem.sh` destroys it: fetch this issue's results first or call it with `--keep`).
 
 2026-11-29 21:50 UTC — Issue, branch and worktree created with `issue-start` (base origin/main 5bd50ca); nothing committed yet (the seed commit waits for the user's review of this document, the registry row and the AGENTS.md pointer). The session is bound to another worktree (FlyTracker-79), so work here goes through script files in `runs/_ops108/` (gitignored) called by absolute path. `uv sync --extra train` is running for this worktree's own `.venv`.
@@ -86,6 +88,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - Calibration on seeds 30000-30099 (random corrections; `runs/_ops108/calib.sh`, outputs in gitignored `runs/_diag108/calib/`): scale 0.01 costs 4-12 points of capture, 0.02 leaves 5-7%, 0.05 and above 0%.
 #### Notes
 - The calibration chose the scales and is described in the gate; it is not a gate measurement.
+
+### docs: 쏠 때 규칙으로 조준하는 조합이 v2보다 낫다는 확인 측정 적기 (#108)
+> why: the gate declared this confirmation before it was measured; the result is the first aimer better than v2 under version 7
+#### Scope
+- `gate.md` (section "Confirmation result"), `confirm/` (pooled and per-model CSVs, truth for seeds 40000-40199).
+#### Changes
+- v2 0.815 / 5.126 s, v2 + shot-rule 0.913 / 4.234 s on seeds 40000-40199; P 1.000 on time and on capture.
+#### Verification
+- `runs/_ops108/confirm.sh`: `measure_v7.py` for v2, `measure_shot.py` for the pair, `measure_v7.py mean`, `paired_bootstrap.py` with `--metric mae --lower-is-better`.
+#### Notes
+- The training candidates are still running; this section is not the gate's verdict.
 
 ## Management Notes
 ### Follow-up Candidates
