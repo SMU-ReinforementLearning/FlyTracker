@@ -38,6 +38,8 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-11-30 03:10 UTC — `gate-mix.md` written before training: `mix75`, `mix50`, `mix25` (`--critic-min-weight` 0.75 / 0.5 / 0.25, `g99-ft`'s command, version 7, seeds 0-2), gate on time against v2, declared reading of the hypothesis (gap shrinks / actor stays / keeps capturing). Helpers: `remote_run_mix.sh` (runs dir `runs/g103x`), `fetch_mix.sh` (download dir `runs/_download103x`, gate CSVs to `gate-mix/`), `up_mix.sh`, `evals_mix.sh`.
+
 2026-11-30 03:00 UTC — `--critic-min-weight` added to `scripts/train.py` and the README. Smoke (`runs/_ops103/smoke8.sh`, 1,600 steps): weight 1 gives the same critic parameters as the default (max difference 0.0), weight 0 the same as `--critic-target mean` (0.0), weight 0.5 differs from both; combining it with `--critic-target mean` is refused; `pytest -q` 288 passed. Diagnosis written up and committed (27ff201) on the user's order ("지금까지 실험과 결론 문서화해서 커밋도 해놔").
 
 2026-11-30 (UTC), plan — The user chose to test the reading ("1번으로 진행해"): train under version 7 with a critic target between the minimum and the mean. Steps: `--critic-min-weight W` in `scripts/train.py` (target = W x minimum + (1 - W) x mean of the two critics; recorded as `algo.criticMinWeight`), smoke test, `gate-mix.md` written before training, commit, rented instance, three weights x three seeds with `g99-ft`'s command.
