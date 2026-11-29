@@ -32,6 +32,10 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-29 23:40 UTC — MEASURED, nothing adopted: no learned correction beats the rule tracker during the shot (`gate.md`, Verdict). `shot005` equals the baseline, `shot010` and `shot020` are worse. Models in `runs/g108/` (gitignored, only in this worktree), downloads in `runs/_download108/`. The instance is destroyed; entries below that say RUNNING or tell to destroy it are done. Open: the user's question whether the 256,256 network is too small (a 512,512,512 candidate was proposed and not started; it needs a new gate entry before it is measured), and what to do with v2 + shot-rule itself (it is confirmed better than v2; README, viewer data and `published/issues/108.json` are not written).
+
+2026-11-29 22:06 UTC — INSTANCE OWNERSHIP CHANGED: the user put issue #103 on hold and its 24 runs were killed, so instance 63224210 now runs only this issue's 9 runs. `runs/_ops108/fetch.sh` still does not destroy it; after it prints FETCHED, destroy the instance by hand (`vastai destroy instance 63224210`) and confirm `vastai show instances` is empty. Do not run #103's `fetch_rem.sh`. Training evaluations at 75,000-100,000 steps (3 episodes each, not evidence): `shot005` 3/3 in all three seeds, `shot010` 1/3 to 3/3, `shot020` 0/3 to 1/3.
+
 2026-11-29 22:00 UTC — CONFIRMED on unused seeds: v2 + shot-rule 0.913 / 4.234 s against v2 0.815 / 5.126 s, P 1.000 (`gate.md`, "Confirmation result"). RUNNING: the 9 training runs of `gate.md` on vast.ai instance **63224210** (rented for #103; this issue uses `/root/ft108`, its own venv, bundle of commit 4efcf52; setup: 66 tests passed, env 7, `flytracker` imported from `/root/ft108`; 9 training processes confirmed 21:48 UTC). SSH target: `../FlyTracker-103/runs/_ops103/ssh_target.txt`. Fetch with `bash runs/_ops108/fetch.sh` when `/root/ft108/state/RESULTS_READY` exists (verifies sha256, 9 models, 36 outputs, gate hashes; copies gate CSVs into `gate/`; does NOT destroy the instance, #103's `fetch_rem.sh` does when its own runs are done, so this fetch must come first). Then `bash runs/_ops108/boot.sh` for the bootstraps against v2 + shot-rule and v2. The timestamps of the entry below (22:30) were a guess; this entry's time is from the instance's clock.
 
 2026-11-29 22:30 UTC — Code, tests and `gate.md` committed locally (three commits, none pushed; the user said "진행해" to starting this issue, and the agent reads the local commits as covered by that; push and PR are not). Next: measure the declared confirmation on seeds 40000-40199 (`runs/_ops108/confirm.sh`), upload the bundle to the instance rented for #103 (63224210, spare cores) into `/root/ft108` with its own venv, train the 9 runs, fetch before that instance is destroyed (#103's `fetch_rem.sh` destroys it: fetch this issue's results first or call it with `--keep`).
@@ -99,6 +103,19 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - `runs/_ops108/confirm.sh`: `measure_v7.py` for v2, `measure_shot.py` for the pair, `measure_v7.py mean`, `paired_bootstrap.py` with `--metric mae --lower-is-better`.
 #### Notes
 - The training candidates are still running; this section is not the gate's verdict.
+
+### docs: 쏠 때의 보정을 SAC로 학습한 세 조건의 판정 적기 (#108)
+> why: the gate's training candidates were measured; none beats the rule tracker during the shot
+#### Scope
+- `gate.md` (Verdict), `gate/` (pooled and per-model CSVs of the three candidates, beam reaction off, neural fly), `shot_use.py`, `use/` (9 JSON files).
+#### Changes
+- `shot005` 0.925 / 4.255 s (P 0.334 on time), `shot010` 0.872 / 4.797 s (P 0.000), `shot020` 0.660 / 6.441 s (P 0.000) against v2 + shot-rule 0.915 / 4.233 s. Nothing adopted.
+- `shot_use.py`: records the network's output on the steps where `shot_turn` applies it.
+#### Verification
+- `runs/_ops108/fetch.sh`: sha256 of the archives and of the gate files, 9 models, 36 outputs. `runs/_ops108/boot.sh use`: summaries, paired bootstraps, the use files. Baseline hashes checked (6605bfcf..., 1a7fbb93...).
+#### Notes
+- Instance 63224210 was destroyed after the fetch; `vastai show instances` listed none.
+- Not reviewed by a cold reader or a second agent.
 
 ## Management Notes
 ### Follow-up Candidates

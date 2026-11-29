@@ -87,4 +87,39 @@ Paired bootstrap, 10,000 resamples, seed 42: `time` delta -0.892 s, 95% CI [-1.0
 
 ## Verdict
 
-(not measured yet)
+Measured 2026-11-29 (UTC) on the gate seeds 20000-20199 by the instance's script right after training (9 runs, 500,000 steps each, all finished, no error in the logs; files verified by sha256 after download). Tables from `runs/_ops108/boot.sh`.
+
+**No candidate passes. Nothing is adopted. The aimer to beat stays v2 + shot-rule (0.915 / 4.233 s).**
+
+| | capture (per model) | time | misfires / episode | P(better than v2 + shot-rule) on `time` | on `capture` |
+| --- | --- | --- | --- | --- | --- |
+| v2 + shot-rule (baseline) | 0.915 (0.920, 0.895, 0.930) | 4.233 s | 4.920 | | |
+| `shot005` | 0.925 (0.915, 0.935, 0.925) | 4.255 s | 5.175 | 0.334, delta +0.022 s, 95% CI [-0.080, +0.125] | 0.902 |
+| `shot010` | 0.872 (0.870, 0.830, 0.915) | 4.797 s | 7.310 | 0.000, delta +0.563 s, CI [+0.404, +0.724] | 0.000 |
+| `shot020` | 0.660 (0.775, 0.570, 0.635) | 6.441 s | 12.990 | 0.000, delta +2.208 s, CI [+1.955, +2.463] | 0.000 |
+
+Per model on `time`, against the pooled baseline and against the same v2 model with the rule tracker alone (P better): `shot005` 0.329 / 0.058, 0.223 / 0.846, 0.807 / 0.085; `shot010` 0.000 / 0.000, 0.000 / 0.000, 0.114 / 0.003; `shot020` 0.000 in all six.
+
+Reported, not gated, against aimer v2 (0.843 / 4.851 s): `shot005` P 1.000 on `time` (-0.596 s) and on `capture`; `shot010` P 0.687 on `time`, 0.956 on `capture`; `shot020` P 0.000 on both. `shot005` beats v2 only because the rule tracker inside it does.
+
+Reading "the correction is used" (`shot_use.py`, files in `use/`, final model, deterministic, the gate seeds): the mean absolute output during shots is 0.488, 0.492, 0.506 for `shot005`; 0.414, 0.441, 0.420 for `shot010`; 0.313, 0.360, 0.342 for `shot020`. All nine are above 0.10, so by the declared rule the correction is used in every candidate. The declared rule did not foresee what this looks like: the signed mean is near zero on both axes (within 0.11), at most 3% of the outputs are at the bound, and 0.5 is the mean absolute value of a uniform draw in [-1, 1]. The networks did not learn to output zero and did not learn a consistent push; the output varies from step to step with about the spread of random noise at scale 0.5%, and shrinks as the scale grows (0.49, 0.42, 0.34) without reaching zero.
+
+Against the conclusions fixed before measuring:
+
+- "no candidate passes and candidates are worse than the baseline -> learning the correction with SAC harms the shot": holds for `shot010` and `shot020`.
+- "`shot020` is worse and `shot005` is not -> the exploration noise of a large scale is what harms": the pattern holds, but the final models are deterministic, so what harms at evaluation is the learned output itself, not exploration noise. The conclusion's wording was wrong about the cause; what the data show is that the harm grows with the scale.
+- "within the baseline and the correction is not used": `shot005` is within the baseline (P 0.334) but the correction is used by the declared rule, so this row does not apply as written. `shot005` equals the baseline because a correction of 0.5% of the largest rate is too small to matter, not because the network stays silent.
+- The agent's expectation (no candidate passes; `shot005` within the baseline, `shot020` worse) matched.
+
+Compared with random corrections of the calibration (other seeds, 30000-30099, so only the size is comparable): at scale 1% random 0.80-0.88, learned 0.83-0.915; at 2% random 0.05-0.07, learned 0.57-0.775. Training made the correction much less harmful than noise of the same bound and never better than no correction.
+
+Other measurements of the same models, no baseline of v2 + shot-rule exists for them, so they say nothing about the gate's question:
+
+- Beam reaction off (`gate/noevade-*.csv`): `shot005` 0.983 / 2.536 s, `shot010` 0.978 / 2.829 s, `shot020` 0.938 / 3.782 s.
+- Neural fly, 60 episodes per model (`gate/models/neural-*.csv`): with stimulus 0.994 / 2.871 s, 0.978 / 3.302 s, 0.861 / 4.662 s; without stimulus 0.989 / 2.808 s, 0.961 / 3.273 s, 0.878 / 4.644 s.
+
+Training evaluations (3 episodes each): `shot005` 3/3 at every evaluation in all seeds; `shot010` 1/3 to 3/3 until 75,000 steps, then 3/3 with one 2/3; `shot020` 0/3 to 3/3 throughout. Three-episode evaluations showed `shot010` as recovered; the gate seeds show it 0.56 s slower than the baseline.
+
+Notes on the measurement: `shot_use.py` was run on the local machine and reproduces the instance's capture rates for eight models; `shot020-s2` gives 0.640 against 0.635 on the instance (one episode of 200). Three looks were declared; none passed, so no repeat is needed.
+
+Limits: one training setup (default SAC, 256,256 networks, default reward, 500,000 steps). Not tried: a larger network, a penalty on the correction's size, more critics, CQL, or a method without a critic. The user asked whether 256,256 is too small; that is not answered here.
