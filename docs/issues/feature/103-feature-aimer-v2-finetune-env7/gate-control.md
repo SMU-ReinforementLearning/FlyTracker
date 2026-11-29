@@ -63,4 +63,78 @@ Consequences, fixed now:
 
 ## Verdict
 
-Not measured yet.
+Measured 2026-11-29 (UTC) on vast.ai instance 63178740 (bundle of commit 0fd5f50), nine runs, none failed, all 36 measurement outputs present; the instance was destroyed after the hashes matched. Files in `gate-control/` (7 pooled, 21 per model).
+
+**Decision: the control finds a fault in the setup. `--critic-target mean` breaks aimer v2 in its own environment; the same procedure with SB3's default critic target keeps it. `crit-ft` is rejected.**
+
+### Baseline check
+
+`gate-control/v2-noevade.csv`, sha256 `de0ab4a95b91e24e504771a1e5134910b8f3a656483a015dd2cc3f88416a2ae1`: capture 0.982, time 2.611 s. Equal to the quoted 0.982 / 2.611, so the version-6 comparison is valid. Per source model: 0.965 / 2.851, 0.990 / 2.574, 0.990 / 2.409.
+
+### Control, beam reaction off (200 seeds, v2: 0.982 / 2.611 s)
+
+| condition | pooled capture / time | models (seed 0, 1, 2) capture | declared reading | P(better than v2) time | capture |
+| --- | --- | --- | --- | --- | --- |
+| `v6-ft-min` | 0.973 / 2.683 | 0.955, 0.975, 0.990 | **keeps the aimer** | 0.111 | 0.098 |
+| `v6-ft-mean` | 0.345 / 7.342 | 0.040, 0.000, 0.995 | **breaks the aimer** | 0.000 | 0.000 |
+
+Per model on `time` against pooled v2: `v6-ft-min` 2.782 (P 0.068), 2.957 (0.001), 2.311 (1.000); `v6-ft-mean` 9.820 (0.000), 10.000 (0.000), 2.205 (1.000).
+
+Declared consequence that applies: "`v6-ft-min` keeps and `v6-ft-mean` does not: the critic target is part of the fault." The part is `--critic-target mean`. It was introduced in `gate-mean.md` and switched on in all 18 fine-tuning runs of `gate-mean.md` (`mean-ft-c`), `gate-noise.md` and `gate-lr.md`, and in `crit-ft`. Those rejects stay as measurements, but they cannot be read as "version 7 makes fine-tuning fail": the same option destroys v2 where nothing else changed. The runs of `gate.md` and `gate-gamma.md` used the default target and are not covered by this finding.
+
+What the control does not show: that the procedure improves a model. `v6-ft-min` is not better than v2 in v2's environment (P 0.111 on time), as expected for a model already trained there.
+
+### Training evaluations (captures of 3) and episode length
+
+| run | 100k | 125k | 150k | 175k | 200k | 250k | 300k | 350k | 400k | 450k | 500k | last-fifth episode length |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `v6-ft-min` s0 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 139 |
+| `v6-ft-min` s1 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 156 |
+| `v6-ft-min` s2 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 124 |
+| `v6-ft-mean` s0 | 3 | 2 | 0 | 3 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 500 |
+| `v6-ft-mean` s1 | 3 | 3 | 3 | 0 | 1 | 2 | 1 | 3 | 3 | 0 | 0 | 450 |
+| `v6-ft-mean` s2 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 3 | 2 | 3 | 174 |
+
+`v6-ft-min`: 62 of 63 evaluations are 3 of 3. `crit-ft` (actor released at 300,000): 3 of 3 at every evaluation up to 300,000 in all three runs, then 0 of 3 at 325,000 in all three; seed 0 stays at 0 to the end, seed 1 has one capture (675,000), seed 2 comes back partly (650k 3, 675k 3, 700k 2). Last-fifth episode length 500, 500, 469.
+
+### `departure.py` (20 episodes; `d_act` = mean action change from the reference actor, `q_ref_err` = critic value of the reference actor's actions minus its measured return, band "near")
+
+| run | `q_ref_err` at release | `d_act` near, +25k | `d_act` near, end | `q_ref_err` near, end | capture at +25k / end |
+| --- | --- | --- | --- | --- | --- |
+| `v6-ft-min` s0, s1, s2 | -2.58, -5.93, -3.36 | 0.042, 0.075, 0.037 | 0.041, 0.088, 0.026 | -2.42, -5.53, -2.55 | 0.9, 1.0, 0.9 / 0.8, 1.0, 1.0 |
+| `v6-ft-mean` s0, s1, s2 | -1.02, -2.97, -1.51 | 0.125, 0.099, 0.560 | 0.459, 0.744, 0.041 | -0.92, +4.04, -1.51 | 0.8, 0.8, 0.1 / 0.0, 0.0, 1.0 |
+| `crit-ft` s0, s1, s2 | -3.18, -5.22, -4.30 | 0.285, 0.556, 0.317 | 0.481, 0.223, 0.117 | -0.45, -4.68, -3.81 | 0.0, 0.0, 0.0 / 0.1, 0.0, 0.3 |
+
+The environment of each run is built from its own config, so the version-6 runs were probed with the beam reaction off.
+
+### Gate for `crit-ft` (version 7)
+
+| | pooled capture / time | models capture | P(better than v2) time | capture |
+| --- | --- | --- | --- | --- |
+| `crit-ft` | 0.195 / 9.008 | 0.005, 0.040, 0.540 | 0.000 | 0.000 |
+
+- **Rejected**: P 0.000 on `time` (threshold 0.90). Exclusions: capture P 0.000 (fires); every model P 0.000 on time against pooled v2.
+- Survives the release: no (0 of 3 at 325,000 in all three runs). Keeps capturing: no (final evaluation 0, 0, 2; last-fifth length 500, 500, 469). "A longer critic-only phase helps": **not supported** by the declared rule (no run has any capture at 325,000).
+- Against `mean-ft-c` (0.407 / 7.757): worse, P 0.000 on time and on capture.
+- Reported: misfires 5.363 (v2 6.205), grazes 4.542 (5.928), wall shots 0.765 (0.252).
+- This candidate carries `--critic-target mean`, the option the control found at fault, so its reject does not test "a longer critic-only phase" on its own.
+
+### Reported only: the candidates under version 7 (rule fly, 200 seeds; v2 0.843 / 4.851 s)
+
+| condition | pooled capture / time | models capture / time | P(better than v2) time, pooled |
+| --- | --- | --- | --- |
+| `v6-ft-min` | 0.780 / 5.291 | 0.845 / 4.728, 0.585 / 6.958, 0.910 / 4.186 | 0.000 |
+| `v6-ft-mean` | 0.323 / 7.905 | 0.005 / 9.963, 0.000 / 10.000, 0.965 / 3.751 | 0.000 |
+| `crit-ft` with reaction off | 0.547 / 6.604 | 0.115, 0.580, 0.945 (capture) | - |
+
+Neural-fly outputs exist in `runs/_download103c/measure/out/` and were not summarised.
+
+### Post hoc (not declared before the run; do not use as a gate result)
+
+- Two single models trained without the beam reaction beat pooled v2 under version 7 on time: `v6-ft-mean-s2` 0.965 / 3.751 s and `v6-ft-min-s2` 0.910 / 4.186 s (P 1.000 each against pooled v2). They are single models picked after looking; the pooled conditions are worse than v2. v2's own three models were not compared one by one here, so the gain may be seed 2's source model.
+- The prediction behind `crit-ft` was wrong. A critic that values v2's actions far below the measured return does not by itself push the actor away: `v6-ft-min` starts with the largest gap (-2.6 to -5.9 near the fly) and its actor moves 0.03 to 0.09 and stays there. Five times more critic-only steps also did not close the gap (-3.2 to -5.2 at 300,000), which fits the caveat written before the run (part of the gap is a correct value of the noisy policy).
+- Under the mean target the critic's value rises above the measured return where the fly is far or lost (`v6-ft-mean` s0 at the end: +3.1 far, +6.7 lost; s1: +7.2, +14.6, and value 11.3 at episode start against a measured return of -14.6). Under the default target it stays below in every band. This looks like overestimation that the minimum of two critics normally prevents; it is an observation from nine runs, not a tested cause.
+
+### Next step this result points to
+
+The condition that has never been run: `v6-ft-min`'s command under version 7 (drop `--no-beam-reaction`; default critic target, 50,000 critic-only steps, gamma as v2). `gate.md` and `gate-gamma.md` used the default target but differed in other settings (see those documents), so they do not answer it. It needs its own gate document before training.
