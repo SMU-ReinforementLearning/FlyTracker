@@ -326,7 +326,16 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 #### Changes
 - `--no-beam-reaction` in the shared environment options: sets `FlyParams.evade_laser = False` for training and evaluation environments; recorded in `config.json` under `env.fly.evade_laser`. Default behaviour unchanged.
 #### Verification
-- `runs/_ops103/smoke7.sh`: a fine-tuning run with the option records `evade_laser: false`, one without records `true`; `measure_v7.py --no-beam-reaction` on v2 seed 0 gives the same per-seed file as `measure_noevade.py`; `pytest -q`.
+- `runs/_ops103/smoke7.sh`: a fine-tuning run with the option records `evade_laser: false`, one without records `true`; `measure_v7.py --no-beam-reaction` on v2 seed 0 gives the same per-seed file as `measure_noevade.py`; `pytest -q`: 288 passed.
+
+### docs: fine-tuning 절차 자체가 문제인지 가릴 대조 실험의 기준을 학습 전에 적기 (#103)
+> why: the user asked whether the rejects come from a wrong setup; the procedure was never run in v2's own environment
+#### Scope
+`gate-control.md` (new), this doc.
+#### Changes
+- Control `v6-ft-mean` / `v6-ft-min` (the procedure with the beam reaction off; reading on capture: keeps >= 0.93, breaks <= 0.80) and gate `crit-ft` (version 7, critic-only phase 250,000 steps, 700,000 steps in all). Consequences fixed before training, including withdrawing "fine-tuning under version 7 does not work" if the control breaks.
+#### Verification
+- Baseline and truth sha256 copied from `gate-lr.md`; the beam-reaction-off baseline is produced in the run and must reproduce 0.982 / 2.611.
 
 ## Management Notes
 ### Follow-up Candidates
