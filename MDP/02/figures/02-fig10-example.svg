@@ -55,6 +55,12 @@ L 437.294118 140.082353
 L 366.141176 140.082353 
 " clip-path="url(#pff850259dd)" style="fill: none; stroke: #7f7f7f; stroke-width: 0.8; stroke-linecap: square"/>
    </g>
+   <g id="line2d_6">
+    <path d="M 437.294118 140.082353 
+L 437.294118 185.294118 
+L 355.764706 185.294118 
+" clip-path="url(#pff850259dd)" style="fill: none; stroke: #7f7f7f; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
    <g id="text_1">
     <!-- 시각 $t$ -->
     <g style="fill: #222222" transform="translate(134.635294 211.625827) scale(0.1 -0.1)">
@@ -625,7 +631,7 @@ z
      <use xlink:href="#Cmr10-64" transform="translate(116.708984 -16.19375) scale(0.7)"/>
     </g>
    </g>
-   <g id="line2d_6">
+   <g id="line2d_7">
     <defs>
      <path id="mb0ed725e36" d="M 0 3.5 
 C 0.928211 3.5 1.81853 3.131218 2.474874 2.474874 
@@ -643,7 +649,7 @@ z
      <use xlink:href="#mb0ed725e36" x="148.235294" y="111.176471" style="fill: #d55e00; stroke: #d55e00"/>
     </g>
    </g>
-   <g id="line2d_7">
+   <g id="line2d_8">
     <defs>
      <path id="m4f93510d61" d="M 0 3.25 
 C 0.86191 3.25 1.688635 2.907559 2.298097 2.298097 
@@ -661,27 +667,27 @@ z
      <use xlink:href="#m4f93510d61" x="355.764706" y="111.176471" style="fill: #0072b2; stroke: #0072b2"/>
     </g>
    </g>
-   <g id="line2d_8">
+   <g id="line2d_9">
     <g clip-path="url(#pff850259dd)">
      <use xlink:href="#m4f93510d61" x="355.764706" y="59.294118" style="fill: #0072b2; stroke: #0072b2"/>
     </g>
    </g>
-   <g id="line2d_9">
+   <g id="line2d_10">
     <g clip-path="url(#pff850259dd)">
      <use xlink:href="#m4f93510d61" x="355.764706" y="80.047059" style="fill: #0072b2; stroke: #0072b2"/>
     </g>
    </g>
-   <g id="line2d_10">
+   <g id="line2d_11">
     <g clip-path="url(#pff850259dd)">
      <use xlink:href="#m4f93510d61" x="355.764706" y="148.235294" style="fill: #0072b2; stroke: #0072b2"/>
     </g>
    </g>
-   <g id="line2d_11">
+   <g id="line2d_12">
     <g clip-path="url(#pff850259dd)">
      <use xlink:href="#m4f93510d61" x="355.764706" y="131.929412" style="fill: #0072b2; stroke: #0072b2"/>
     </g>
    </g>
-   <g id="line2d_12">
+   <g id="line2d_13">
     <defs>
      <path id="ma50e34cd24" d="M 0 2.75 
 C 0.729309 2.75 1.428845 2.460243 1.944544 1.944544 

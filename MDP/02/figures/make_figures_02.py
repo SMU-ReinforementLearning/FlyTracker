@@ -247,6 +247,7 @@ def fig10():
                (494, 94, r"$1-e^{-ku}$", "left", 3), (432, 250, r"$s_{\mathrm{end}}$", "left", 3)],
     )
     fig.axes[0].plot([578, 590, 590, 494], [94, 94, 189, 189], color=GRAY, lw=0.8)
+    fig.axes[0].plot([590, 590, 480], [189, 250, 250], color=GRAY, lw=0.8)
     return fig
 
 

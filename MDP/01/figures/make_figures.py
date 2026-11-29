@@ -443,7 +443,7 @@ def field(ax, step, mark=None):
     if mark is not None:
         q = step(mark, 1.0)
         arrow(ax, mark, q, color=BLUE, lw=1.8, ms=10, z=5)
-        ax.text((mark[0] + q[0]) / 2, mark[1] + 12.5, r"$s\,\overset{u}{\longrightarrow}\,s'$",
+        ax.text((mark[0] + q[0]) / 2, mark[1] + 12.5, "$u$초 뒤",
                 ha="center", va="center", fontsize=FS + 1, color=BLUE)
 
 
@@ -500,7 +500,7 @@ def fig19():
     m.axis("off")
     m.set_xlim(0, 1)
     m.set_ylim(0, 1)
-    for y, (l, r_) in ((0.62, ("노드", r"$\mathcal{S}$의 원소")), (0.4, ("간선", "화살표"))):
+    for y, (l, r_) in ((0.62, ("노드", r"$\mathcal{S}$의 원소")), (0.4, ("간선", "$u$초 뒤의 state"))):
         m.text(0.02, y, l, ha="left", va="center", fontsize=FS)
         m.annotate("", xy=(0.52, y), xytext=(0.3, y), arrowprops=dict(arrowstyle="<->", color=GRAY, lw=0.9))
         m.text(0.57, y, r_, ha="left", va="center", fontsize=FS)
@@ -587,7 +587,7 @@ def fig05():
     )
 
 
-def fig06():
+def fig06(legend_hi="명제가 참인 운동", legend_lo="명제가 거짓인 운동"):
     starts = (70, 120, 175, 225)
     return timeline(
         300,
@@ -598,11 +598,19 @@ def fig06():
         dots=[(470, 90, "hi"), (470, 140, "hi"), (470, 195, "lo"), (470, 232, "lo")],
         texts=[(118, y, f"운동 {i + 1}", "right", 0) for i, y in enumerate(starts)]
         + [(488, 115, "$F$", "left", 3), (470, 30, r"$\mathcal{S}$", "center", 4)],
-        legend=[(120, 284, [HI], "명제가 참인 운동"), (380, 284, [LO], "명제가 거짓인 운동")],
+        legend=[(120, 284, [HI], legend_hi), (380, 284, [LO], legend_lo)],
     )
 
 
-def fig07():
+def fig06_team():
+    return fig06("시각 $t$에 $F$ 안에 있는 운동", "$F$ 밖에 있는 운동")
+
+
+def fig07_team():
+    return fig07(r"$F$와 $S_t^{-1}(F)$")
+
+
+def fig07(legend="진리집합"):
     fig, ax = plt.subplots(figsize=(WIDTH, 3.3))
     for x0 in (0.3, 4.7):
         ax.add_patch(FancyBboxPatch((x0, 0.3), 3.0, 2.4, boxstyle="round,pad=0.02,rounding_size=0.18",
@@ -627,7 +635,7 @@ def fig07():
         ax.plot([x], [y], "o", color=INK, markersize=5, zorder=5)
         ax.text(x + 0.18, y, name, ha="left", va="center", fontsize=FS + 3)
     ax.add_patch(Rectangle((0.45, -0.22), 0.5, 0.26, facecolor=BLUE, alpha=SOFT, edgecolor="none"))
-    ax.text(1.1, -0.09, "진리집합", ha="left", va="center", fontsize=FS)
+    ax.text(1.1, -0.09, legend, ha="left", va="center", fontsize=FS)
     ax.set_xlim(0, 8)
     ax.set_ylim(-0.45, 3)
     ax.set_aspect("equal")
@@ -757,7 +765,7 @@ def fig16():
 def fig20():
     return timeline(
         300,
-        titles=[(175, 28, "화살표가 하나일 때"), (500, 28, "화살표가 여럿일 때")],
+        titles=[(175, 28, "그 뒤가 하나일 때"), (500, 28, "그 뒤가 여럿일 때")],
         vlines=[(180, 50, 232, "시각 $t$", 252, False), (290, 50, 232, "시각 $t+u$", 252, False),
                 (500, 50, 232, "시각 $t$", 252, False), (620, 50, 232, "시각 $t+u$", 252, False)],
         curves=[("M60 80 C 110 80, 140 130, 180 140", PLAIN), ("M60 210 C 110 210, 140 150, 180 140", DASH),
@@ -782,6 +790,7 @@ FIGURES = [
     ("01-fig14-past-independence", fig14), ("01-fig15-operator-and-arrow", fig15),
     ("01-fig16-two-gates", fig16), ("01-fig17-composition", fig17), ("01-fig18-examples", fig18),
     ("01-fig19-graph-and-flow", fig19), ("01-fig20-one-or-many", fig20),
+    ("01-fig06-truth-set-team", fig06_team), ("01-fig07-motions-to-states-team", fig07_team),
 ]
 
 

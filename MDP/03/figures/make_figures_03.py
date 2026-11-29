@@ -1,6 +1,6 @@
-"""03-camera-mdp.md의 그림 열세 장을 만든다.
+"""03-camera-mdp.md의 그림 열네 장을 만든다.
 
-    python MDP/03/figures/make_figures_03.py            # SVG 열세 장을 이 폴더에 쓴다
+    python MDP/03/figures/make_figures_03.py            # SVG 열네 장을 이 폴더에 쓴다
     python MDP/03/figures/make_figures_03.py --png DIR  # 확인용 PNG도 DIR에 쓴다
 
 그림의 내용과 값은 MDP/03/03-figures.md를 따른다. 설정, 색, 시간선 함수는 make_figures.py의 것을 쓴다.
@@ -509,14 +509,14 @@ def fig08():
     return fig
 
 
-def fig09():
+def fig09(names=(r"$\pi(da\mid s)$", r"$\mathcal{P}^a(s,ds')$")):
     fig = timeline(
         266,
         gates=[(560, *F9_GATE)],
         dots=[(120, 140, "point")],
         texts=[(108, 140, "$s$", "right", 3), (120, 30, "지금의 state", "center", 0),
                (340, 30, "action", "center", 0), (560, 30, "다음 state", "center", 0),
-               (230, 246, r"$\pi(da\mid s)$", "center", 2), (450, 246, r"$\mathcal{P}^a(s,ds')$", "center", 2)],
+               (230, 246, names[0], "center", 2), (450, 246, names[1], "center", 2)],
     )
     ax = fig.axes[0]
     spaces(ax, (120, 340, 560), 45, 225)
@@ -555,7 +555,7 @@ def fig10():
     return fig
 
 
-def fig11():
+def fig11(names=(r"$\pi(da\mid s)$", r"$\mathcal{P}^a(s,ds')$", r"$v_\pi(s')$")):
     fig = timeline(230)
     ax = fig.axes[0]
     top = (340.0, 44.0)
@@ -571,9 +571,17 @@ def fig11():
     label(ax, *top, "$s$", plus=3)
     for bx in bottoms:
         ax.add_patch(Circle((bx, 200), 9, facecolor="white", edgecolor=INK, lw=1.0, zorder=4))
-    for y, text in ((90, r"$\pi(da\mid s)$"), (162, r"$\mathcal{P}^a(s,ds')$"), (204, r"$v_\pi(s')$")):
+    for y, text in zip((90, 162, 204), names):
         label(ax, 566, y, text, ha="left", plus=2)
     return fig
+
+
+def fig09_team():
+    return fig09((r"$\pi(a\mid s)$", r"$\mathcal{P}^a(s,F)$"))
+
+
+def fig11_team():
+    return fig11((r"$\pi(a\mid s)$", r"$\mathcal{P}^a_{ss'}$", r"$v_\pi(s')$"))
 
 
 def fig12():
@@ -629,12 +637,39 @@ def fig13():
     return fig
 
 
+# ---------- 그림 14: 끊어지며 바뀌는 규칙. 본문에서는 그림 3 ----------
+
+F14_X = (200, 340, 480)   # 화살의 가로
+F14_ZERO = 115            # 각속도 0의 높이
+
+
+def fig14():
+    fig = timeline(
+        230,
+        dots=[(110, F14_ZERO, "point")],
+        texts=[(110, F14_ZERO - 17, "출발", "center", 0), (78, F14_ZERO, "$0$", "right", 0),
+               (90, 18, "yaw의 각속도", "center", 0), (620, 216, "시간", "center", 0)],
+    )
+    ax = fig.axes[0]
+    line(ax, [90, 90], [30, 200], AXIS, z=2)
+    line(ax, [90, 620], [200, 200], AXIS, z=2)
+    line(ax, [90, 620], [F14_ZERO, F14_ZERO], THIN, z=1)
+    for x in F14_X:
+        arrow(ax, (x, 50), (x, 88), color=BLUE, lw=1.6)
+        arrow(ax, (x, 180), (x, 142), color=BLUE, lw=1.6)
+    label(ax, 560, 69, "줄이는 쪽", ha="left", color=BLUE)
+    label(ax, 560, 161, "늘리는 쪽", ha="left", color=BLUE)
+    return fig
+
+
 FIGURES = [("03-fig01-same-direction", fig01), ("03-fig02-averaging", fig02),
            ("03-fig03-decision-times", fig03), ("03-fig04-time-vs-state-split", fig04),
            ("03-fig05-policy", fig05), ("03-fig06-yaw-pitch", fig06), ("03-fig07-exit", fig07),
            ("03-fig08-transition", fig08), ("03-fig09-policy-then-transition", fig09),
            ("03-fig10-reward-return", fig10), ("03-fig11-bellman", fig11),
-           ("03-fig12-contraction", fig12), ("03-fig13-graph-and-kernel", fig13)]
+           ("03-fig12-contraction", fig12), ("03-fig13-graph-and-kernel", fig13),
+           ("03-fig14-switching-rule", fig14),
+           ("03-fig09-policy-then-transition-team", fig09_team), ("03-fig11-bellman-team", fig11_team)]
 
 
 def main() -> None:
