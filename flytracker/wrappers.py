@@ -200,6 +200,62 @@ class FireOnly(gym.Wrapper):
         return out
 
 
+def shot_tracker(config: EnvConfig) -> RuleAimer:
+    """쏘는 동안의 조준에 쓰는 기준선의 추적기 (players.baseline_player 와 같은 설정)."""
+    return RuleAimer(
+        max_pitch_deg=config.aimer.max_pitch_deg,
+        max_yaw_rate_deg=config.aimer.max_yaw_rate_deg,
+        max_pitch_rate_deg=config.aimer.max_pitch_rate_deg,
+        fov_v_deg=config.camera.fov_v_deg,
+        aspect=config.camera.aspect,
+        fire_radius=config.capture_radius,
+        fine_error_deg=config.fine_error_deg,
+        room_diagonal=config.room.diagonal,
+    )
+
+
+def shot_turn(obs, base_action, correction, tracker: RuleAimer, scale: float) -> np.ndarray:
+    """쏘는 동안만 돌리는 행동을 바꾼다. 그 밖에는 base_action 그대로다.
+
+    쏘는 동안이란 base_action 이 방아쇠를 당기는 step 부터 그 한 발이 끝날 때까지(관측의 shot 이 0 보다 큼)이고,
+    초파리가 보일 때만 바꾼다. 바꾼 행동은 기준선의 추적 행동 + scale × correction 이다. correction 이 0 이면
+    쏘는 동안 기준선의 추적으로 조준한다. obs 는 가장 최근 관측 하나, base_action 은 환경이 받는 행동이다.
+    """
+    o = np.asarray(obs, dtype=float)
+    a = np.array(base_action, dtype=float)
+    if o[OBS["visible"]][0] > 0.5 and (o[OBS["shot"]][0] > 0.0 or a[2] > 0.0):
+        c = np.asarray(correction, dtype=float).reshape(-1)[:2]
+        a[:2] = np.clip(np.asarray(tracker.track(o), dtype=float)[:2] + scale * c, -1.0, 1.0)
+    return a
+
+
+class ShotAim(gym.Wrapper):
+    """조준과 발사는 고정한 조준기 player(base)가 하고, 정책은 쏘는 동안의 조준만 고친다 (shot_turn).
+
+    정책의 행동은 두 값(yaw, pitch 보정)이고 쏘지 않는 step 에서는 쓰이지 않는다. 관측은 환경의 관측 그대로다 (shot 포함).
+    base 는 쏘는 것을 규칙에 맡긴 player 다 (players.load_opponent 로 불러온 algo.fire 가 "rule" 인 모델).
+    """
+
+    def __init__(self, env: gym.Env, base, scale: float):
+        super().__init__(env)
+        if scale < 0:
+            raise ValueError(f"shot scale must not be negative, got {scale!r}")
+        self.base, self.scale = base, scale
+        self.tracker = shot_tracker(env.unwrapped.config)
+        self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+        self._obs = None
+
+    def reset(self, **kwargs):
+        self.base.reset()
+        self._obs, info = self.env.reset(**kwargs)
+        return self._obs, info
+
+    def step(self, action):
+        out = self.env.step(shot_turn(self._obs, self.base.act(self._obs), action, self.tracker, self.scale))
+        self._obs = out[0]
+        return out
+
+
 def make_env(
     config: EnvConfig | None = None,
     action_mode: str = "continuous",
@@ -210,6 +266,8 @@ def make_env(
     fire: str = "policy",
     aim=None,
     fire_prior: str = "none",
+    shot_base=None,
+    shot_scale: float = 0.0,
 ) -> gym.Env:
     """조준기 쪽 환경. action_mode 는 'continuous' 또는 'discrete'. frame_stack 이 2 이상이면 최근 관측을 쌓는다.
 
@@ -219,7 +277,14 @@ def make_env(
     fire 가 'rule' 이면 쏠지를 기준선의 규칙이 정하고 정책은 돌리는 두 값만 낸다(RuleFire). 연속 행동에서만 쓴다.
     aim 을 주면 조준은 그 player 가 하고 정책은 쏠지만 정한다(FireOnly). fire_prior 는 그때만 쓴다.
     aim 이 스스로 조종하므로 assist, control, fire 는 기본값이어야 한다.
+    shot_base 를 주면 조준과 발사는 그 player 가 하고 정책은 쏘는 동안의 조준만 고친다(ShotAim). shot_scale 은 보정의 크기다.
+    aim 과 함께 쓰지 않고, assist, control, fire 는 기본값이어야 한다.
     """
+    if shot_base is not None:
+        if aim is not None or action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
+            raise ValueError("shot_base needs action_mode 'continuous', no aim and default assist, control and fire")
+        env = ShotAim(FlyChaseEnv(config, fly=fly), shot_base, shot_scale)
+        return gym.wrappers.FrameStackObservation(env, frame_stack) if frame_stack > 1 else env
     if aim is not None:
         if action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
             raise ValueError("aim needs action_mode 'continuous' and default assist, control and fire")

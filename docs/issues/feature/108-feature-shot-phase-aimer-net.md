@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-29 22:30 UTC — Code, tests and `gate.md` committed locally (three commits, not pushed; the user said "진행해" to starting this issue, and the agent reads the local commits as covered by that; push and PR are not). Next: measure the declared confirmation on seeds 40000-40199 (`runs/_ops108/confirm.sh`), upload the bundle to the instance rented for #103 (63224210, spare cores) into `/root/ft108` with its own venv, train the 9 runs, fetch before that instance is destroyed (#103's `fetch_rem.sh` destroys it: fetch this issue's results first or call it with `--keep`).
+
 2026-11-29 21:50 UTC — Issue, branch and worktree created with `issue-start` (base origin/main 5bd50ca); nothing committed yet (the seed commit waits for the user's review of this document, the registry row and the AGENTS.md pointer). The session is bound to another worktree (FlyTracker-79), so work here goes through script files in `runs/_ops108/` (gitignored) called by absolute path. `uv sync --extra train` is running for this worktree's own `.venv`.
 
 Design chosen by the agent (the user said "진행해" to the proposal in chat):
@@ -55,6 +57,35 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - None needed; no code.
 #### Notes
 - Priority High, labels enhancement and training, no parent.
+
+### feat: 쏘는 동안의 조준만 학습하는 wrapper와 player, 학습 옵션 넣기 (#108)
+> why: the pair (v2 frozen, a network correcting the rule tracker's turn during a shot) needs a way to be trained, saved and loaded like any aimer
+#### Scope
+- `flytracker/wrappers.py`, `flytracker/players.py`, `scripts/train.py`, `tests/test_shot_aim.py`, `docs/issues/feature/108-feature-shot-phase-aimer-net/measure_shot.py`.
+#### Changes
+- `wrappers.py`: `shot_tracker`, `shot_turn` (in a shot and with the fly visible: rule tracker's turn + scale x correction; otherwise the base action), wrapper `ShotAim`, `make_env(shot_base=, shot_scale=)`.
+- `players.py`: `ShotAimPlayer`; `load_opponent` reads `algo.shotBase` / `algo.shotScale` and loads the base from the run's `shot_base/`.
+- `train.py`: `--shot-base <run>` and `--shot-scale S`; the base model is copied into the run folder.
+- `measure_shot.py`: the pair without a trained network (zero correction, or random corrections for calibration), in `measure_v7.py`'s output format.
+#### Verification
+- `tests/test_shot_aim.py`: 7 passed (base action kept outside a shot and for an unseen fly, tracker plus correction inside, wrapper and player play the same episode, base reset, refused option mix).
+- Whole suite: 294 passed, 1 skipped, 1 failed: `tests/test_viewer_attitude.py` needs `viewer/node_modules`, which this fresh worktree does not have (not touched by this change).
+- Zero correction on v2 seed 0, seeds 20000-20199: 184/200, 4.182 s, equal to #106's probe.
+- Smoke: 1,500 training steps with `--shot-base`, `--shot-scale 0.05`; run folder holds `shot_base/`, config has `shotBase` and `shotScale`, `measure_v7.py` loads and plays the saved pair.
+#### Notes
+- Firing stays with the rule; the pair's `Opponent.fire` is "rule" and its label ends in "+shot".
+
+### docs: 쏘는 동안의 보정을 학습하는 실험의 gate 적기 (#108)
+> why: the gate must exist before any candidate is trained
+#### Scope
+- `docs/issues/feature/108-feature-shot-phase-aimer-net/gate.md`, `gate/v2-shot-rule.csv`, `gate/models/v2-shot-rule-s{0,1,2}.csv`.
+#### Changes
+- Gate against v2 + shot-rule (0.915 / 4.233 s, frozen, sha256 in the gate); candidates `shot005`, `shot010`, `shot020` (scales 0.005, 0.01, 0.02), three seeds, 500,000 steps; a declared confirmation of the probe on unused seeds 40000-40199.
+#### Verification
+- Baseline files reproduce the probe: 0.920 / 4.182, 0.895 / 4.458, 0.930 / 4.060; pooled 0.915 / 4.233.
+- Calibration on seeds 30000-30099 (random corrections; `runs/_ops108/calib.sh`, outputs in gitignored `runs/_diag108/calib/`): scale 0.01 costs 4-12 points of capture, 0.02 leaves 5-7%, 0.05 and above 0%.
+#### Notes
+- The calibration chose the scales and is described in the gate; it is not a gate measurement.
 
 ## Management Notes
 ### Follow-up Candidates

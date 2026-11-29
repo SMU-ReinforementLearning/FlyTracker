@@ -153,6 +153,14 @@ def main() -> None:
         help="sac 의 entropy 목표. 주지 않으면 SB3 의 기본값(-행동 차원 수)이나 불러온 모델의 값을 쓴다. "
         "낮출수록 학습 중 행동에 섞이는 noise 가 작아진다",
     )
+    p.add_argument(
+        "--shot-base",
+        default=None,
+        help="조준과 발사를 맡을 조준기 모델의 실행 폴더. 주면 정책은 쏘는 동안의 조준만 학습한다. 쏘는 동안에는 기준선의 "
+        "추적 행동에 정책의 행동을 --shot-scale 만큼 더해 돌리고, 그 밖에는 이 모델의 행동을 그대로 쓴다. "
+        "쏘는 것을 규칙에 맡긴 모델이어야 하고, 새 실행 폴더의 shot_base/ 에 복사한다",
+    )
+    p.add_argument("--shot-scale", type=float, default=0.0, help="--shot-base 와 함께 쓴다. 정책의 행동 1 이 더하는 각속도 행동의 크기")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -171,10 +179,18 @@ def main() -> None:
         p.error("--control accel 과 --fire rule 은 조준기 쪽 연속 행동에서만 쓴다")
     if args.aim and (args.side != "aimer" or action_mode != "continuous" or args.assist > 0 or args.control != "rate" or args.fire != "policy"):
         p.error("--aim 은 조준기 쪽 연속 행동에서, --assist, --control, --fire 없이 쓴다")
+    if args.shot_base and (args.aim or args.side != "aimer" or action_mode != "continuous" or args.assist > 0
+                           or args.control != "rate" or args.fire != "policy" or args.shot_scale <= 0):
+        p.error("--shot-base 는 조준기 쪽 연속 행동에서, --aim, --assist, --control, --fire 없이, 0 보다 큰 --shot-scale 과 함께 쓴다")
+    if args.shot_scale != 0 and not args.shot_base:
+        p.error("--shot-scale 은 --shot-base 와 함께 쓴다")
     if args.fire_prior != "none" and not args.aim:
         p.error("--fire-prior 는 --aim 과 함께 쓴다")
     # 학습 환경과 평가 환경이 조준 모델의 상태를 나누지 않게 따로 불러온다
     aims = [load_opponent(args.aim, "aimer", cfg) for _ in range(2)] if args.aim else [None, None]
+    shot_bases = [load_opponent(args.shot_base, "aimer", cfg) for _ in range(2)] if args.shot_base else [None, None]
+    if args.shot_base and shot_bases[0].fire != "rule":
+        p.error("--shot-base 는 쏘는 것을 규칙에 맡긴 조준기 모델이어야 한다")
     if args.aim and aims[0].fire != "rule":
         p.error("--aim 은 쏘는 것을 규칙에 맡긴 조준기 모델이어야 한다")
     other = "fly" if args.side == "aimer" else "aimer"
@@ -183,10 +199,11 @@ def main() -> None:
     train_opponent = load_opponent(spec, other, cfg)
     eval_opponent = load_opponent(spec, other, cfg)
 
-    def build_env(opponent, aim=None) -> gym.Env:
+    def build_env(opponent, aim=None, shot_base=None) -> gym.Env:
         if args.side == "aimer":
             return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist,
-                            control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior)
+                            control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior,
+                            shot_base=shot_base.player if shot_base else None, shot_scale=args.shot_scale)
         return make_fly_env(cfg, aimer=opponent.player, frame_stack=args.frame_stack)
 
     name = args.name or (args.algo if args.side == "aimer" else f"fly-{args.algo}")
@@ -203,6 +220,8 @@ def main() -> None:
     }
     if args.aim:
         algo_cfg.update(aim=aims[0].label, firePrior=args.fire_prior)
+    if args.shot_base:
+        algo_cfg.update(shotBase=shot_bases[0].label, shotScale=args.shot_scale)
     init_zip = None
     if args.init_from:
         src = Path(args.init_from)
@@ -237,7 +256,13 @@ def main() -> None:
         for f in ("model.zip", "config.json"):
             shutil.copy2(src / f, run.dir / "aim" / f)
 
-    env = Monitor(build_env(train_opponent, aims[0]))
+    if args.shot_base:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 바탕 모델을 함께 둔다
+        src = Path(args.shot_base)
+        (run.dir / "shot_base").mkdir()
+        for f in ("model.zip", "config.json"):
+            shutil.copy2(src / f, run.dir / "shot_base" / f)
+
+    env = Monitor(build_env(train_opponent, aims[0], shot_bases[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     algo_class = ALGOS[args.algo]
     if args.critic_target == "mean":
@@ -308,7 +333,7 @@ def main() -> None:
         model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
-        run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
+        run, lambda: build_env(eval_opponent, aims[1], shot_bases[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
     )
     model.learn(total_timesteps=args.steps, callback=callback, tb_log_name=args.algo)
     model.save(run.dir / "model")
