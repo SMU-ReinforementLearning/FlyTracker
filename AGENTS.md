@@ -63,6 +63,7 @@
      Remove the line as the last commit on the branch before merge — a protected
      branch cannot be edited afterwards (git-rules.md, post-PR cleanup gate). -->
 - `103-feature-aimer-v2-finetune-env7` — `docs/issues/feature/103-feature-aimer-v2-finetune-env7.md` — 조준기 v2를 환경 버전 7에서 fine-tuning하기
+- `106-docs-env-aimer-work-summary` — `docs/issues/docs/106-docs-env-aimer-work-summary.md` — 환경 구축과 조준기 학습을 쉬운 말로 정리한 문서 만들기
 
 ## Environment (repo slot)
 

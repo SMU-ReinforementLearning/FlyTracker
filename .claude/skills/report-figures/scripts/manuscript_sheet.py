@@ -124,7 +124,8 @@ def inline_html(text: str, anchors: dict[str, str] | None = None) -> str:
         out.append(f'<a href="{html.escape(m.group(2))}">{_spans(m.group(1), {})}</a>')
         pos = m.end()
     out.append(_spans(text[pos:], anchors))
-    return "".join(out)
+    # a literal <br> is the only way to break a line inside a table cell (GitHub draws it too)
+    return "".join(out).replace("&lt;br&gt;", "<br>")
 
 
 # ---- blocks -------------------------------------------------------------------------
@@ -169,7 +170,8 @@ def parse(text: str, bases: list[Path]) -> list[dict]:
             while i < n and not lines[i].strip().startswith("```"):
                 body.append(lines[i])
                 i += 1
-            blocks.append({"kind": "code", "text": "\n".join(body), "line": start})
+            # ```math is a display formula (GitHub draws it too); the page draws it with KaTeX
+            blocks.append({"kind": "code", "text": "\n".join(body), "line": start, "lang": s[3:].strip().lower()})
             i += 1
             continue
         m = HEADING_RE.match(s)
@@ -209,7 +211,9 @@ def parse(text: str, bases: list[Path]) -> list[dict]:
                 elif _starts_block(lines[i]):
                     break
                 else:
-                    items[-1]["text"] += " " + lines[i].strip()
+                    # Markdown hard break: a line ending in two spaces keeps the next line on its own line
+                    hard = lines[i - 1].endswith("  ")
+                    items[-1]["text"] += ("\n" if hard else " ") + lines[i].strip()
                 i += 1
             blocks.append({"kind": "list", "items": items, "ordered": items[0]["marker"][0].isdigit(), "line": start})
             continue
@@ -401,13 +405,15 @@ def build(blocks: list[dict], title: str, source: str, lang: str, keep_number: b
                 body = f'<p class="el" data-k="para" data-i="{i}">{inline_html(b["text"], anchors)}</p>'
             elif k == "list":
                 tag = "ol" if b["ordered"] else "ul"
-                lis = "".join(f'<li style="margin-left:{it["depth"] * 1.5}em">{inline_html(it["text"], anchors)}</li>' for it in b["items"])
+                lis = "".join(f'<li style="margin-left:{it["depth"] * 1.5}em">{inline_html(it["text"], anchors).replace(chr(10), "<br>")}</li>' for it in b["items"])
                 body = f'<{tag} class="el" data-k="list" data-i="{i}">{lis}</{tag}>'
             elif k == "table":
                 item["html"] = table_html(b, fmt=lambda c: html.escape(inline_plain(c)))
                 body = f'<div class="el tbl" data-k="table" data-i="{i}">{table_html(b, anchors)}</div>'
             elif k == "quote":
                 body = f'<blockquote class="el" data-k="quote" data-i="{i}">' + "<br>".join(inline_html(x, anchors) for x in b["lines"]) + "</blockquote>"
+            elif b.get("lang") == "math":
+                body = f'<div class="el math" data-k="code" data-i="{i}">{html.escape(b["text"])}</div>'
             else:
                 body = f'<pre class="el" data-k="code" data-i="{i}"><code>{html.escape(b["text"])}</code></pre>'
             out.append(body)
@@ -511,7 +517,23 @@ TEMPLATE = r"""<!doctype html>
   .editor button[data-e="save"] { background: var(--accent); border-color: var(--accent); color: #fff; }
   @media (max-width: 640px) { .sec { padding-left: 16px; } .brk { width: 9px; } }
   @media print { .fab, .toast, .box, nav, .note, .path, .meta, .brk { display: none; } .fig { break-inside: avoid; } }
+  /* a squeezed column must not split a Korean word one character per line */
+  th, td { word-break: keep-all; }
+  th { white-space: nowrap; }
+  .math { margin: 0 0 16px; overflow-x: auto; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
+  .math.done { white-space: normal; font-family: inherit; font-size: inherit; }
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script>
+// ```math blocks: drawn with KaTeX when it loads; without a network the TeX source stays readable
+document.addEventListener("DOMContentLoaded", () => {
+  if (!window.katex) return;
+  for (const el of document.querySelectorAll(".math")) {
+    try { katex.render(el.textContent, el, {displayMode: true, throwOnError: false}); el.classList.add("done"); } catch (e) {}
+  }
+});
+</script>
 </head>
 <body data-mode="copy">
 <main>
