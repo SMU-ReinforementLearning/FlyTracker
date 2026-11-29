@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 — FOLLOW-UP MEASURED: on seeds 40000-40199 `shot005` 0.915 / 4.230 s against v2 + shot-rule 0.913 / 4.234 s, P 0.559 on capture; not distinguished, the verdict stands (`gate.md`, "Result of the follow-up").
+
 2026-11-29 23:40 UTC — MEASURED, nothing adopted: no learned correction beats the rule tracker during the shot (`gate.md`, Verdict). `shot005` equals the baseline, `shot010` and `shot020` are worse. Models in `runs/g108/` (gitignored, only in this worktree), downloads in `runs/_download108/`. The instance is destroyed; entries below that say RUNNING or tell to destroy it are done. Open: the user's question whether the 256,256 network is too small (a 512,512,512 candidate was proposed and not started; it needs a new gate entry before it is measured), and what to do with v2 + shot-rule itself (it is confirmed better than v2; README, viewer data and `published/issues/108.json` are not written).
 
 2026-11-29 22:06 UTC — INSTANCE OWNERSHIP CHANGED: the user put issue #103 on hold and its 24 runs were killed, so instance 63224210 now runs only this issue's 9 runs. `runs/_ops108/fetch.sh` still does not destroy it; after it prints FETCHED, destroy the instance by hand (`vastai destroy instance 63224210`) and confirm `vastai show instances` is empty. Do not run #103's `fetch_rem.sh`. Training evaluations at 75,000-100,000 steps (3 episodes each, not evidence): `shot005` 3/3 in all three seeds, `shot010` 1/3 to 3/3, `shot020` 0/3 to 1/3.
@@ -127,6 +129,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - Baseline hash taken from the file.
 #### Notes
 - Nothing measured in this commit.
+
+### docs: shot005의 포획률을 새 seed로 다시 잰 결과 적기 (#108)
+> why: the follow-up declared in gate.md was measured
+#### Scope
+- `gate.md` (result of the follow-up), `confirm/shot005.csv`, `confirm/models/shot005-s*.csv`.
+#### Changes
+- See `gate.md`, "Result of the follow-up".
+#### Verification
+- `runs/_ops108/confirm2.sh`: `measure_v7.py --seed 40000` for the three models, `measure_v7.py mean`, `paired_bootstrap.py` on `capture` and `time`; baseline hash checked.
+#### Notes
+- Not reviewed by a second reader.
 
 ## Management Notes
 ### Follow-up Candidates

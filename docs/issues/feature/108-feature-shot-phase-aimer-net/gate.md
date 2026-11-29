@@ -134,3 +134,16 @@ Why: on the gate seeds `shot005` caught 0.925 against 0.915 for v2 + shot-rule, 
 - Rule: **`shot005` misses fewer flies than v2 + shot-rule when P(better) >= 0.90 on `capture`** (paired bootstrap, 10,000 resamples, seed 42, truth `confirm/truth.csv`). `time` is reported. One look.
 - Conclusions, fixed now: P >= 0.90 -> the small learned correction helps capture; it is worth a repeat with new training seeds before anything is named. P < 0.90 -> the 0.925 of the gate seeds is not distinguished from the baseline; the verdict stands as written. P <= 0.10 -> the correction costs captures on new seeds.
 - The agent's expectation: P below 0.90.
+
+### Result of the follow-up
+
+Measured 2026-11-30 after the declaration was committed (87e8852), `runs/_ops108/confirm2.sh`; baseline hash checked (86882915...); sha256 of `confirm/shot005.csv` 4cdae095....
+
+| | capture (per model) | time | misfires / episode |
+| --- | --- | --- | --- |
+| v2 + shot-rule | 0.913 (0.940, 0.890, 0.910) | 4.234 s | 5.095 |
+| `shot005` | 0.915 (0.930, 0.895, 0.920) | 4.230 s | 5.245 |
+
+Paired bootstrap, 10,000 resamples, seed 42: miss rate delta -0.002, 95% CI [-0.018, +0.017], P(better) 0.559; `time` delta -0.004 s, CI [-0.113, +0.111], P 0.532. Per model on `capture`, against the same v2 model with the rule tracker alone: P 0.209, 0.617, 0.757.
+
+**P 0.559 < 0.90: `shot005` is not distinguished from v2 + shot-rule on new seeds. The 0.925 of the gate seeds was not a gain. The verdict stands as written.** The agent's expectation (P below 0.90) matched. The model that looked better on the gate seeds (seed 1, 0.895 -> 0.935) is level here (0.890 -> 0.895).
