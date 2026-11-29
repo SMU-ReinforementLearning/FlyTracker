@@ -223,6 +223,74 @@ leaving v2's action near the fly; wider action noise while the critic alone is t
 
 Limits of this follow-up: one run, one seed; 10-20 episodes per number; the hybrid test was done at one checkpoint.
 
+## Follow-up 4: where the conclusion stands after the control, and what version 7 does to the same procedure
+
+Written 2026-11-30 (UTC). No model was trained for this section. Everything in it is post hoc: it pairs runs of two gates and adds rollouts of their checkpoints.
+
+### Where the conclusion stands
+
+| claim | status | evidence |
+| --- | --- | --- |
+| No fine-tuned model of this issue beats aimer v2 under version 7 (0.843 / 4.851 s) | measured | every gate: `gate-gamma.md`, `gate-mean.md`, `gate-noise.md`, `gate-lr.md`, `gate-control.md` (all rejected, P 0.000 on time) |
+| `--critic-target mean` breaks v2 by itself | measured | `gate-control.md`: in v2's own environment 0.345 / 7.342 s with it, 0.973 / 2.683 s without (v2 0.982 / 2.611 s) |
+| The runs that carried `--critic-target mean` (18 runs of `gate-mean.md`, `gate-noise.md`, `gate-lr.md`, and `crit-ft`) say nothing about version 7 on their own | follows from the row above | declared consequence in `gate-control.md` |
+| The procedure itself (`--init-from`, 50,000 buffer-only steps, 50,000 critic-only steps) is sound | measured, in v2's environment only | `v6-ft-min`: 62 of 63 training evaluations 3 of 3 |
+| With the default critic target, fine-tuning under version 7 loses captures | measured, three runs | `g99-ft` (`gate-gamma.md`): 0.395 / 7.754 s; its config differs from `v6-ft-min`'s only in `evade_laser` and an explicit default gamma |
+| A longer critic-only phase helps | not supported | `crit-ft`: 0 of 3 at the first evaluation after release in all runs (confounded with the mean target) |
+| A lower actor learning rate helps | not supported | `gate-lr.md`: 0.543, 0.273, 0.472 (confounded with the mean target) |
+| Why training under version 7 pulls the aimer away | open; reading below | this section |
+
+Two statements of the agent were wrong and are corrected in the documents: that a 1/300 actor rate would hardly move the actor (`gate-lr.md`), and that the default-target run under version 7 had never been made (`gate-control.md`, "Correction").
+
+### The pair: `g99-ft` (trained under version 7) and `v6-ft-min` (trained with the beam reaction off)
+
+Same command, default critic target, seeds 0, 1, 2 in every list. Checkpoint 100,000 is still v2's actor (frozen until then); 500,000 is the end. Rollouts in each run's own training environment, evaluation seeds from 20000; 60 episodes per row for behaviour, 20 for the critic comparison.
+
+Return with sampling noise (what SAC collects and optimises), undiscounted; in brackets discounted from the first step:
+
+| run | checkpoint 100,000 | checkpoint 500,000 |
+| --- | --- | --- |
+| `g99-ft` | -16.0, -21.8, -17.1 (-8.4, -9.0, -8.6) | -34.1, -38.9, -26.5 (-10.5, -10.8, -9.6) |
+| `v6-ft-min` | -12.0, -5.3, -5.3 (-6.5, -5.9, -5.6) | -8.4, -9.0, -3.8 (-5.7, -6.3, -5.0) |
+
+Under version 7 the fine-tuned policy is worse on the training objective itself. The loss is not a mismatch between what is optimised and what the gate measures.
+
+What changed in behaviour, `g99-ft`, with sampling noise, 100,000 -> 500,000:
+
+| | seed 0 | seed 1 | seed 2 |
+| --- | --- | --- | --- |
+| capture | 0.85 -> 0.40 | 0.42 -> 0.03 | 0.65 -> 0.15 |
+| beam-distance term of the return | -4.6 -> -12.6 | -11.3 -> -17.2 | -8.7 -> -11.7 |
+| share of steps with the fly alarmed | 0.29 -> 0.15 | 0.37 -> 0.13 | 0.36 -> 0.39 |
+| grazes per episode | 6.4 -> 5.1 | 12.1 -> 5.0 | 9.4 -> 15.8 |
+
+The beam ends up farther from the fly in all three; in two of three the fly is alarmed less often.
+
+Critic and actor on the states v2 visits (`departure.py`, reference 100,000; "near" = fly in view and beam within 5 mm):
+
+| | `g99-ft` | `v6-ft-min` |
+| --- | --- | --- |
+| critic value of v2's actions minus v2's measured return at release, near | -11.5, -12.7, -12.2 | -2.6, -5.9, -3.4 |
+| the same, fly not in view | -5.4, -8.8, -7.9 | -2.1, -8.6, -6.7 |
+| the same at the end, near | -12.9, -12.0, -9.0 | -2.4, -5.5, -2.5 |
+| action change near the fly at 125,000 | 0.18, 0.37, 0.22 | 0.04, 0.08, 0.04 |
+| action change near the fly at the end | 0.16, 0.26, 0.17 | 0.04, 0.09, 0.03 |
+| capture without noise at 125,000 (10 episodes) | 0.2, 0.0, 0.1 | 0.9, 1.0, 0.9 |
+
+The measured return in this comparison is v2's without sampling noise. Noise lowers v2's discounted return by 0.1 to 1.0 under version 7 (above), so it explains a small part of the -12.
+
+Sampling noise costs v2 captures only under version 7: 0.85, 0.42, 0.65 with noise against 0.85, 0.73, 0.85 without; with the reaction off 0.93, 1.00, 0.98 both ways.
+
+### Reading (the agent's, untested)
+
+Under version 7 the outcome near the fly is the most random part of an episode: a graze startles the fly and the aimer loses it, a full hit ends the episode with the capture bonus. Taking the smaller of two critics lowers the value most where the two critics disagree most, and they disagree most where the return is most random. The critic then tells the actor that the states near the fly are worth less than they are, the actor keeps the beam farther away, and the captures go. With the mean target the error goes the other way (`gate-control.md`: values above the measured return where the fly is far or lost) and v2 is lost in both environments.
+
+What has been measured is that the three things occur together under version 7 and not with the reaction off: a critic far below the return near the fly, an actor that moves away from the fly, and a lower return. That one causes the other has not been tested.
+
+### Test that follows
+
+A critic target between the two (`--critic-min-weight`), with `g99-ft`'s command under version 7: `gate-mix.md`.
+
 ## Limits
 
 30 episodes per checkpoint, three runs, one condition (`g99-ft`). Checkpoints exist every 25,000 steps, so "within
