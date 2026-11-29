@@ -135,7 +135,7 @@ Neural-fly outputs exist in `runs/_download103c/measure/out/` and were not summa
 - The prediction behind `crit-ft` was wrong. A critic that values v2's actions far below the measured return does not by itself push the actor away: `v6-ft-min` starts with the largest gap (-2.6 to -5.9 near the fly) and its actor moves 0.03 to 0.09 and stays there. Five times more critic-only steps also did not close the gap (-3.2 to -5.2 at 300,000), which fits the caveat written before the run (part of the gap is a correct value of the noisy policy).
 - Under the mean target the critic's value rises above the measured return where the fly is far or lost (`v6-ft-mean` s0 at the end: +3.1 far, +6.7 lost; s1: +7.2, +14.6, and value 11.3 at episode start against a measured return of -14.6). Under the default target it stays below in every band. This looks like overestimation that the minimum of two critics normally prevents; it is an observation from nine runs, not a tested cause.
 
-### Correction, 2026-11-30 (UTC), after the verdict commit 647473a
+### Correction, 2026-11-29 (UTC), after the verdict commit 647473a
 
 The first version of this section said that `v6-ft-min`'s command had never been run under version 7. That was wrong. `g99-ft` of `gate-gamma.md` is that run: its recorded config differs from `v6-ft-min`'s in two entries only, `evade_laser` (true against false) and an explicit `gamma: 0.99`, which is the default value (`runs/_ops103/cfgdiff.sh`, seed 0 of each). The agent had told the user the same wrong thing and the user ordered the run on that basis ("진행해. 커밋도 해"); the run was not started because it would repeat `g99-ft`.
 

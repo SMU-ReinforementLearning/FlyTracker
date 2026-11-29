@@ -225,7 +225,7 @@ Limits of this follow-up: one run, one seed; 10-20 episodes per number; the hybr
 
 ## Follow-up 4: where the conclusion stands after the control, and what version 7 does to the same procedure
 
-Written 2026-11-30 (UTC). No model was trained for this section. Everything in it is post hoc: it pairs runs of two gates and adds rollouts of their checkpoints.
+Written 2026-11-29 (UTC). No model was trained for this section. Everything in it is post hoc: it pairs runs of two gates and adds rollouts of their checkpoints.
 
 ### Where the conclusion stands
 
@@ -290,6 +290,8 @@ What has been measured is that the three things occur together under version 7 a
 ### Test that follows
 
 A critic target between the two (`--critic-min-weight`), with `g99-ft`'s command under version 7: `gate-mix.md`.
+
+Result (added after `gate-mix.md` was measured): the reading above is **not supported**. With weights 0.75, 0.5 and 0.25 the gap near the fly at release shrinks from about -12 to -9.5, -7.4 and -5.6, and in all nine runs the actor still changes its actions near the fly by 0.15 to 0.59 within 25,000 steps and loses the captures (pooled capture 0.488, 0.398, 0.447). The level of the critic's value is not what pulls the actor away. In the table at the top of this section, the row "Why training under version 7 pulls the aimer away" stays open.
 
 ## Limits
 
