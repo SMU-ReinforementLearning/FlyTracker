@@ -297,7 +297,7 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--gamma`는 할인율이다. 주지 않으면 알고리즘의 기본값 0.99나 불러온 모델의 값을 쓴다. 한 step이 0.02초라서 0.99는 2초쯤, 0.999는 20초쯤 앞까지 내다보는 값이다. 준 값은 `algo.gamma`에 남는다.
 
-`--critic-target`은 SAC가 다음 상태의 값을 두 critic에서 어떻게 잡을지 정한다. 기본값 `min`은 두 값 중 작은 쪽을 쓰는 SAC의 원래 방식이다. `mean`은 두 값의 평균을 쓴다. 환경 버전 7에서는 `min`으로 critic을 고치면 포획하는 정책의 값이 실제보다 낮게 내려간다. `mean`을 주면 `algo.criticTarget`에 남는다.
+`--critic-target`은 SAC가 다음 상태의 값을 두 critic에서 어떻게 잡을지 정한다. 기본값 `min`은 두 값 중 작은 쪽을 쓰는 SAC의 원래 방식이다. `mean`은 두 값의 평균을 쓴다. 환경 버전 7에서는 `min`으로 critic을 고치면 포획하는 정책의 값이 실제보다 낮게 내려간다. `mean`을 주면 `algo.criticTarget`에 남는다. `--critic-min-weight`는 작은 쪽과 평균 사이의 값을 쓴다. 0에서 1 사이로 주고, 작은 쪽에 주는 비중이다. 1은 `min`, 0은 `mean`과 같고, 준 값은 `algo.criticMinWeight`에 남는다.
 
 `--target-entropy`는 SAC의 entropy 목표다. 주지 않으면 SB3의 기본값인 −(행동 차원 수)나 불러온 모델의 값을 쓴다. 낮출수록 학습 중 행동에 섞이는 noise가 작아진다. 준 값은 `algo.targetEntropy`에 남는다.
 

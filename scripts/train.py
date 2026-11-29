@@ -147,6 +147,13 @@ def main() -> None:
         help="sac 에서 다음 상태의 값을 두 critic 에서 어떻게 잡나. min 은 작은 쪽(SAC 의 원래 방식), mean 은 두 값의 평균",
     )
     p.add_argument(
+        "--critic-min-weight",
+        type=float,
+        default=None,
+        help="sac 에서 다음 상태의 값을 두 critic 의 작은 쪽과 평균 사이에서 잡는다. 값은 0 에서 1 사이이고 작은 쪽에 주는 비중이다 "
+        "(1 은 --critic-target min, 0 은 mean 과 같다). --critic-target mean 과 함께 쓰지 않는다",
+    )
+    p.add_argument(
         "--target-entropy",
         type=float,
         default=None,
@@ -233,6 +240,10 @@ def main() -> None:
         if args.algo != "sac":
             p.error("--critic-target mean 은 sac 에서만 쓴다")
         algo_cfg["criticTarget"] = args.critic_target
+    if args.critic_min_weight is not None:
+        if args.algo != "sac" or args.critic_target != "min" or not 0.0 <= args.critic_min_weight <= 1.0:
+            p.error("--critic-min-weight 는 sac 에서, --critic-target mean 없이, 0 에서 1 사이 값으로 쓴다")
+        algo_cfg["criticMinWeight"] = args.critic_min_weight
     if args.target_entropy is not None:
         if args.algo != "sac":
             p.error("--target-entropy 는 sac 에서만 쓴다")
@@ -251,16 +262,22 @@ def main() -> None:
     env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     algo_class = ALGOS[args.algo]
-    if args.critic_target == "mean":
+    if args.critic_target == "mean" or args.critic_min_weight is not None:
         # SAC 는 다음 상태의 값을 두 critic 중 작은 쪽으로 잡는다. 환경 버전 7 에서는 이 때문에 포획하는 정책의 값이
-        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 두 값의 평균을 내는 것으로 바꿔 끼운다.
+        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 바꿔 끼운다.
+        # min_weight 는 작은 쪽에 주는 비중이다. 0 이면 두 값의 평균(--critic-target mean)이다.
+        min_weight = 0.0 if args.critic_target == "mean" else args.critic_min_weight
+
         class MeanOfCritics(torch.nn.Module):
             def __init__(self, inner):
                 super().__init__()
                 self.inner = inner
 
             def forward(self, obs, actions):
-                q = torch.cat(self.inner(obs, actions), dim=1).mean(dim=1, keepdim=True)
+                qs = torch.cat(self.inner(obs, actions), dim=1)
+                q = qs.mean(dim=1, keepdim=True)
+                if min_weight > 0.0:
+                    q = min_weight * qs.min(dim=1, keepdim=True).values + (1.0 - min_weight) * q
                 return q, q
 
         class MeanTarget(algo_class):
