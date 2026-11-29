@@ -303,6 +303,8 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--actor-lr`은 SAC에서 actor만의 learning rate다. 주지 않으면 critic과 같은 값을 쓴다. 낮출수록 actor가 한 step에 바뀌는 폭이 작아진다. 준 값은 `algo.actorLr`에 남는다.
 
+`--no-beam-reaction`은 규칙 초파리가 쏘는 빔에 놀라지 않게 한다. 환경 버전 6의 초파리와 같다. 학습 환경과 평가 환경에 함께 적용되고, `env.fly.evade_laser`에 `false`로 남는다.
+
 ```sh
 uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --gamma 0.999 --init-from runs/<조준기 실행 id> --init-warmup 50000 --init-critic-steps 50000
 ```

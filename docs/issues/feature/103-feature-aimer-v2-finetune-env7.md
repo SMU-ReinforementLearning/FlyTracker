@@ -38,7 +38,9 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
-2026-11-29 11:45 UTC (20:45 KST) — gate-lr MEASURED, verdict written in `gate-lr.md` but NOT committed (the verdict commit goes through the user's review). All three reject (P 0.000 on time and capture): `lr10-ft` 0.543 / 7.099, `lr30-ft` 0.273 / 8.600, `lr300-ft` 0.472 / 7.367 against v2 0.843 / 4.851 and control `mean-ft-c` 0.407 / 7.757. Declared readings: hypothesis undecided (only `lr300-ft` survives at 125k; no condition keeps capturing by the episode-length rule). Instance 63153068 destroyed after all checks passed (9 models, 36 outputs); `vastai show instances` is empty. Uncommitted files: `gate-lr.md` Verdict, `gate-lr/` (3 pooled + 9 per-model CSVs), this doc. Local results: `runs/g103l/`, `runs/_download103l/`, `runs/_diag103/departure/lr-*.json`. New helpers: `boot_lr.sh`, `curves_lr.sh`, `evals_lr.sh`, `dep_lr.sh`. The entry below is history.
+2026-11-29 12:20 UTC (21:20 KST) — The user questioned whether "fine-tuning cannot beat v2" is an artefact of my setup ("너가 뭔 실험조건 설정을 잘못해서 나온 결론으로 안된다고만 하고 있는 거 아니야?"), then ordered "커밋하고 다 진행해봐": the gate-lr verdict is committed (9a0413b) and the control experiment is approved, including the code change and a rented instance. What had never been checked: (1) the same fine-tuning procedure in v2's own environment (version 6, beam reaction off) — if captures fall there too, the procedure is at fault, not version 7; (2) the critic is far off when the actor is released (underestimates v2's return near the fly by 3.4-4.8 while its promised gains are 0.01-0.07). Plan: `--no-beam-reaction` env option, then `gate-control.md` with `v6-ft-mean`, `v6-ft-min` (procedure control in version 6) and `crit-ft` (version 7, critic-only phase 250,000 steps), three seeds each, on a rented instance.
+
+2026-11-29 11:45 UTC (20:45 KST) — gate-lr MEASURED, verdict written in `gate-lr.md` (committed later as 9a0413b). All three reject (P 0.000 on time and capture): `lr10-ft` 0.543 / 7.099, `lr30-ft` 0.273 / 8.600, `lr300-ft` 0.472 / 7.367 against v2 0.843 / 4.851 and control `mean-ft-c` 0.407 / 7.757. Declared readings: hypothesis undecided (only `lr300-ft` survives at 125k; no condition keeps capturing by the episode-length rule). Instance 63153068 destroyed after all checks passed (9 models, 36 outputs); `vastai show instances` is empty. Uncommitted files: `gate-lr.md` Verdict, `gate-lr/` (3 pooled + 9 per-model CSVs), this doc. Local results: `runs/g103l/`, `runs/_download103l/`, `runs/_diag103/departure/lr-*.json`. New helpers: `boot_lr.sh`, `curves_lr.sh`, `evals_lr.sh`, `dep_lr.sh`. The entry below is history.
 
 2026-11-29 10:03 UTC (19:03 KST) — (ended) vast.ai instance **63153068** (South Carolina, Ryzen 9 9950X, 16 cores / 32 threads, about $0.37/h, bills until destroyed) runs `runs/_ops103/remote_run_lr.sh` from the bundle of commit 6ac59b8 (setup: 59 tests passed, source sha256 equal the gate's; `actorLr` 3e-05 / 1e-05 / 1e-06 confirmed in the nine `config.json`). Nine runs of `gate-lr.md`, each measures itself when training ends; markers in `/root/ft/state/`, archives `/root/runs-g103l.tgz`, `measure.tgz`, `state-logs.tgz`. Helpers: `steps_lr.sh` (progress), `inst.sh`, `fetch_lr.sh` (download to `runs/_download103l`, verify, copy gate CSVs to `gate-lr/`, destroy when all checks pass; sed-derived, untested), `rsh.sh`, `rent.sh`, `offers.sh`. Not written yet: `boot_lr.sh` (derive from `boot_noise.sh`: three conditions, control `gate-mean/mean-ft-c.csv`). No background wait task is running locally (the last one was killed by the harness for low memory); check by hand with `steps_lr.sh`. `vastai show instances` must list only 63153068.
 
@@ -307,6 +309,24 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - Three candidates (`lr10-ft` 3e-5, `lr30-ft` 1e-5, `lr300-ft` 1e-6), each a gate against v2 on `time`; control `mean-ft-c`. Readings declared: survives the first actor updates (2 of 3 captures at step 125,000 in two of three runs), keeps capturing, and that `lr300-ft` alone is not support because an unmoved actor captures by construction.
 #### Verification
 - Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
+
+### docs: actor의 learning rate를 낮춘 이어 학습의 판정 적기 (#103)
+> why: the nine runs of `gate-lr.md` were measured
+#### Scope
+`gate-lr.md` Verdict, `gate-lr/` (3 pooled + 9 per-model CSVs), this doc.
+#### Changes
+- All three reject (P 0.000 on time and capture). Declared readings leave the hypothesis undecided. Post hoc notes on the early loss, seed spread, and how far the actors moved.
+#### Verification
+- 9 models, 36 outputs, sha256 checked after download; `boot_lr.sh` output pasted from the 10,000-resample runs; `evals_lr.sh`, `curves_lr.sh`, `dep_lr.sh` for the readings.
+
+### feat: 규칙 초파리의 빔 반응을 끄는 환경 옵션 넣기 (#103)
+> why: the procedure control needs to continue v2's training in its own environment (version 6 = version 7 without the beam reaction)
+#### Scope
+`scripts/_common.py`, `README.md`, this doc.
+#### Changes
+- `--no-beam-reaction` in the shared environment options: sets `FlyParams.evade_laser = False` for training and evaluation environments; recorded in `config.json` under `env.fly.evade_laser`. Default behaviour unchanged.
+#### Verification
+- `runs/_ops103/smoke7.sh`: a fine-tuning run with the option records `evade_laser: false`, one without records `true`; `measure_v7.py --no-beam-reaction` on v2 seed 0 gives the same per-seed file as `measure_noevade.py`; `pytest -q`.
 
 ## Management Notes
 ### Follow-up Candidates
