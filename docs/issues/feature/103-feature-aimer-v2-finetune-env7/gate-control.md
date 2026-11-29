@@ -80,7 +80,7 @@ Measured 2026-11-29 (UTC) on vast.ai instance 63178740 (bundle of commit 0fd5f50
 
 Per model on `time` against pooled v2: `v6-ft-min` 2.782 (P 0.068), 2.957 (0.001), 2.311 (1.000); `v6-ft-mean` 9.820 (0.000), 10.000 (0.000), 2.205 (1.000).
 
-Declared consequence that applies: "`v6-ft-min` keeps and `v6-ft-mean` does not: the critic target is part of the fault." The part is `--critic-target mean`. It was introduced in `gate-mean.md` and switched on in all 18 fine-tuning runs of `gate-mean.md` (`mean-ft-c`), `gate-noise.md` and `gate-lr.md`, and in `crit-ft`. Those rejects stay as measurements, but they cannot be read as "version 7 makes fine-tuning fail": the same option destroys v2 where nothing else changed. The runs of `gate.md` and `gate-gamma.md` used the default target and are not covered by this finding.
+Declared consequence that applies: "`v6-ft-min` keeps and `v6-ft-mean` does not: the critic target is part of the fault." The part is `--critic-target mean`. It was introduced in `gate-mean.md` and switched on in all 18 fine-tuning runs of `gate-mean.md` (`mean-ft-c`), `gate-noise.md` and `gate-lr.md`, and in `crit-ft`. Those rejects stay as measurements, but they cannot be read as "version 7 makes fine-tuning fail": the same option destroys v2 where nothing else changed. The runs of `gate.md` and `gate-gamma.md` used the default target and are not covered by this finding (see the correction at the end: `g99-ft` is the default-target run under version 7).
 
 What the control does not show: that the procedure improves a model. `v6-ft-min` is not better than v2 in v2's environment (P 0.111 on time), as expected for a model already trained there.
 
@@ -135,6 +135,17 @@ Neural-fly outputs exist in `runs/_download103c/measure/out/` and were not summa
 - The prediction behind `crit-ft` was wrong. A critic that values v2's actions far below the measured return does not by itself push the actor away: `v6-ft-min` starts with the largest gap (-2.6 to -5.9 near the fly) and its actor moves 0.03 to 0.09 and stays there. Five times more critic-only steps also did not close the gap (-3.2 to -5.2 at 300,000), which fits the caveat written before the run (part of the gap is a correct value of the noisy policy).
 - Under the mean target the critic's value rises above the measured return where the fly is far or lost (`v6-ft-mean` s0 at the end: +3.1 far, +6.7 lost; s1: +7.2, +14.6, and value 11.3 at episode start against a measured return of -14.6). Under the default target it stays below in every band. This looks like overestimation that the minimum of two critics normally prevents; it is an observation from nine runs, not a tested cause.
 
-### Next step this result points to
+### Correction, 2026-11-30 (UTC), after the verdict commit 647473a
 
-The condition that has never been run: `v6-ft-min`'s command under version 7 (drop `--no-beam-reaction`; default critic target, 50,000 critic-only steps, gamma as v2). `gate.md` and `gate-gamma.md` used the default target but differed in other settings (see those documents), so they do not answer it. It needs its own gate document before training.
+The first version of this section said that `v6-ft-min`'s command had never been run under version 7. That was wrong. `g99-ft` of `gate-gamma.md` is that run: its recorded config differs from `v6-ft-min`'s in two entries only, `evade_laser` (true against false) and an explicit `gamma: 0.99`, which is the default value (`runs/_ops103/cfgdiff.sh`, seed 0 of each). The agent had told the user the same wrong thing and the user ordered the run on that basis ("진행해. 커밋도 해"); the run was not started because it would repeat `g99-ft`.
+
+The pair that the control was built to give therefore already exists (post hoc pairing; the two conditions ran on different instances and commits, 26f16c1 and 0fd5f50):
+
+| same command, default critic target | environment of training | measured with the beam reaction off | measured under version 7 |
+| --- | --- | --- | --- |
+| `v6-ft-min` | beam reaction off | 0.973 / 2.683 | 0.780 / 5.291 |
+| `g99-ft` | version 7 | 0.715 / 5.345 | 0.395 / 7.754 (models 0.470, 0.180, 0.535) |
+
+Reading: with the default critic target the procedure keeps v2 where the fly does not react to the beam and loses captures where it does. For this procedure the loss under version 7 comes from what version 7 changes, which is the second declared consequence ("the procedure is sound in v2's own environment") applied to the default target only. With the mean target the procedure breaks v2 in both environments (`v6-ft-mean` 0.345, `mean-ft-c` 0.407), so the runs that carried it still say nothing about version 7 on their own.
+
+Not decided by any run so far: why training under version 7 pulls a working aimer away. No next experiment is declared here.
