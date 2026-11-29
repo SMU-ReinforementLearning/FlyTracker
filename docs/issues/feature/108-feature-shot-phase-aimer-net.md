@@ -117,6 +117,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - Instance 63224210 was destroyed after the fetch; `vastai show instances` listed none.
 - Not reviewed by a cold reader or a second agent.
 
+### docs: shot005의 포획률을 새 seed로 다시 재는 기준 적기 (#108)
+> why: the capture difference was seen after the gate's numbers; it needs a rule written before it is measured again
+#### Scope
+- `gate.md` (follow-up section).
+#### Changes
+- Rule: P >= 0.90 on `capture` against `confirm/v2-shot-rule.csv`, seeds 40000-40199, one look.
+#### Verification
+- Baseline hash taken from the file.
+#### Notes
+- Nothing measured in this commit.
+
 ## Management Notes
 ### Follow-up Candidates
 ### References

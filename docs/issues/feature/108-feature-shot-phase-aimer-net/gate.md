@@ -123,3 +123,14 @@ Training evaluations (3 episodes each): `shot005` 3/3 at every evaluation in all
 Notes on the measurement: `shot_use.py` was run on the local machine and reproduces the instance's capture rates for eight models; `shot020-s2` gives 0.640 against 0.635 on the instance (one episode of 200). Three looks were declared; none passed, so no repeat is needed.
 
 Limits: one training setup (default SAC, 256,256 networks, default reward, 500,000 steps). Not tried: a larger network, a penalty on the correction's size, more critics, CQL, or a method without a critic. The user asked whether 256,256 is too small; that is not answered here.
+
+## Follow-up on `shot005` and capture, declared 2026-11-30 before measuring
+
+Why: on the gate seeds `shot005` caught 0.925 against 0.915 for v2 + shot-rule, P(misses fewer) 0.902. The gate was on `time` and `capture` was looked at after the numbers were in; the difference comes from one of the three models (0.895 -> 0.935; the other two 0.920 -> 0.915 and 0.930 -> 0.925). The user pointed at the higher capture rate and approved this check ("진행해").
+
+- Question: does `shot005` miss fewer flies than v2 + shot-rule on seeds it was never measured on?
+- Baseline, frozen: `confirm/v2-shot-rule.csv`, sha256 `86882915c84e9a14460bab5d06063c0732f3b5b113884cee2ade609c01e16b00` (0.913 / 4.234 s, seeds 40000-40199, measured 2026-11-29).
+- Candidate: the three final `shot005` models of the gate, unchanged; `measure_v7.py --seed 40000`, 200 episodes each, rule fly, version 7, on the local machine (as the baseline was); seed-by-seed mean of the three; files `confirm/shot005.csv`, `confirm/models/shot005-s{0,1,2}.csv`.
+- Rule: **`shot005` misses fewer flies than v2 + shot-rule when P(better) >= 0.90 on `capture`** (paired bootstrap, 10,000 resamples, seed 42, truth `confirm/truth.csv`). `time` is reported. One look.
+- Conclusions, fixed now: P >= 0.90 -> the small learned correction helps capture; it is worth a repeat with new training seeds before anything is named. P < 0.90 -> the 0.925 of the gate seeds is not distinguished from the baseline; the verdict stands as written. P <= 0.10 -> the correction costs captures on new seeds.
+- The agent's expectation: P below 0.90.
