@@ -38,6 +38,17 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-11-28 21:55 UTC (11-29 06:55 KST) — first-departure analysis DONE (uncommitted: `diagnosis/departure.py`, `diagnosis/hybrid.py`; not yet written into `diagnosis.md`). Dense run `runs/_diag103/dense/` finished (130,000 steps, checkpoint every 1,000; single run, seed 0). Measured (`runs/_ops103/dep_dense.sh 100000 122000 dense-ft-c-s0`, `hyb.sh 101000 20`; deterministic rollouts, 10-20 episodes from seed 20000):
+- The captures are lost within the **first 1,000 actor-update steps**: capture 0.9 at step 100,000, 0.1 at 101,000, 0.0-0.2 through 122,000.
+- At 101,000 the actor's action differs from v2's by 0.128 (near: beam within 5 mm), 0.274 (far), 0.620 (lost) of the action range; action std near the fly 0.054 -> 0.082.
+- Hybrid policies at 101,000 (new actor only in the named band, v2 elsewhere): none 0.90, near 0.05, far 0.80, lost 0.85, near+far 0.00, all 0.05. **The near-fly change alone removes the captures; the large change in lost states is harmless.**
+- The critic promised almost nothing for the move: Q(own action) - Q(v2's action) is 0.04-0.07 at 101,000, while the real start return fell from -9.9 to -11.4. The critic's value of the start state then drifts up (q0 -9.7 -> -5.8 at 122,000) while the real return stays at about -13.
+- Reading (mine, not tested): near the fly v2's training actions have std 0.054, so the critic trained on v2's data has no information 0.13 away; its slope there is noise, and Adam moves the actor at the full learning rate whatever the slope's size. Capturing needs precision the critic cannot see. Candidate tests, none run: a much smaller actor learning rate; a penalty for leaving v2's action near the fly; wider action noise while the critic alone is trained.
+
+2026-11-28 21:10 UTC (11-29 06:10 KST) — user ordered ("진행해봐") a close look at the first departure in fine-tuning. Not a gate, no adoption decision. Local run `runs/_ops103/dense.sh`: the `mean-ft-c` seed 0 command again (v2 seed 0, warm-up 50,000, critic-only 50,000, mean target) with `--steps 130000 --eval-every 1000 --eval-episodes 1`, so a checkpoint every 1,000 steps across the first 30,000 actor-update steps; output `runs/_diag103/dense/` (gitignored). Then a script under `diagnosis/` measures per checkpoint: capture (deterministic), where the actor's action changed against v2 (near the fly / far / lost), and the critic's value of the start states against the measured return. The gate-noise verdict above is still uncommitted.
+
+2026-11-28 20:40 UTC (11-29 05:40 KST) — gate-noise MEASURED, verdict written in `gate-noise.md`, **uncommitted, waiting for the user's review** (also uncommitted: `gate-noise/` CSVs). All six gates reject (P 0.000 on time and capture); every candidate is worse than its control (`ent-scratch` 0.378 / 8.063, `cap-scratch` 0.130 / 9.282, `entcap-scratch` 0.057 / 9.715 against `mean-scratch` 0.578 / 6.635; `ent-ft` 0.303, `cap-ft` 0.190, `entcap-ft` 0.182 against `mean-ft-c` 0.407). No declared reading supported: the noise and reward explanations of Follow-up 2 are wrong as causes. Aimer v2 stays. Instance 63039799 destroyed after all checks passed by `fetch_noise.sh`; `inst.sh` printed no instance afterwards. The local wait task was killed by the harness for low memory at about 19:40 UTC and was not restarted; the results were fetched by hand on the user's "확인해봐". Models and logs: `runs/g103n/`, `runs/_download103n/` (gitignored). Helpers added: `boot_noise.sh`, `curves_noise.sh`, `beh_noise.sh`, `permodel_noise.sh`; behaviour outputs `runs/_diag103/behaviour-noise/`. Not done: `diagnosis.md` has no Follow-up 3 for this result; neural-fly outputs not tabulated; the 21-of-21 first departure in fine-tuning is unexplained.
+
 2026-11-28 15:38 UTC (11-29 00:38 KST) — RUNNING: vast.ai instance **63039799** (United Kingdom, EPYC 7K62, 48 effective cores, about $0.25/h, bills until destroyed) runs `runs/_ops103/remote_run_noise.sh` from the bundle of commit 25102f2 (setup: 59 tests passed, torch 2.15.0+cpu, sb3 2.9.2, gymnasium 1.4.0, numpy 2.4.6, env 7; source sha256 equal the gate's). 18 runs of `gate-noise.md`, each measures itself when its training ends; markers in `/root/ft/state/`, archives `/root/runs-g103n.tgz`, `measure.tgz`, `state-logs.tgz`. Helpers: `steps_noise.sh` (progress), `inst.sh` (instances), `fetch_noise.sh` (download, verify, copy gate CSVs to `gate-noise/`, destroy when all checks pass; derived by sed from `fetch_mean.sh`, untested), `rsh.sh`. No `boot_noise.sh` yet: derive from `boot_mean.sh` (six conditions, G=`gate-noise`, plus each candidate against its control in `gate-mean/`). Three other instances (63038214, 63038694, 63039809) were rented and destroyed within minutes because they hung while loading; `vastai show instances` must list only 63039799. Expected end: fine-tuning about 3 h, scratch about 6 h after start, then measurement. First check 15:41 UTC: 18 training processes, fine-tuning evaluations 3/3 at steps 0, 25,000, 50,000 (warm-up).
 
 Merge ordered while this run is in flight ("직전 실험과 분석 결과도 머지해놔"): the branch as it stands (options, gates 1-3 with verdicts, diagnosis, behaviour analysis, `gate-noise.md` without a verdict) goes to main by a PR that says `Refs #103`, not `Closes`, so the issue stays open. The `AGENTS.md` pointer and the registry row stay ("in progress"): the work is not finished. No viewer data, published runs or `published/issues/103.json` in that PR; they come with the final PR once `gate-noise.md` has its verdict. After the squash merge, continue on this same branch after `git merge origin/main` (same content, so no conflict), never a force push.
@@ -254,6 +265,22 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
 #### Notes
 - Entropy target and capture reward are one value each, from arithmetic in the gate doc, not tuned. Six looks: a pass below P 0.99 is flagged for a repeat before naming aimer v3.
+
+### docs: noise와 포획 보상 학습의 판정과, 이어 학습이 처음 1,000 step에 무너지는 지점 분석 적기 (#103)
+> why: the user ordered the conclusion, its evidence and the experiments documented and committed before the next run
+#### Scope
+`gate-noise.md` (Verdict), `gate-noise/` (6 pooled + 18 per-model CSVs), `diagnosis.md` (Follow-up 3, note in Answer, Reproduce), `diagnosis/departure.py`, `diagnosis/hybrid.py` (new), this doc.
+#### Changes
+- `gate-noise.md`: all six gates reject (P 0.000 on time and capture), every candidate worse than its control, no declared reading supported; per-model values, training curves, sampled against deterministic capture of eight final models.
+- `diagnosis.md` Follow-up 3: dense-checkpoint run (every 1,000 steps); captures gone at 101,000; action change by band; hybrid policies show the near-fly change alone removes the captures; the critic's promised gain 0.04-0.07; reading and its limits.
+- `departure.py`: per checkpoint, action change and std by band against a reference checkpoint, critic's value of the reference action against the real return, promised gain, own rollout. `hybrid.py`: rollouts mixing two actors by band.
+#### Verification
+- `fetch_noise.sh`: 18 models, 72 outputs, all sha256 equal; instance 63039799 destroyed, `inst.sh` listed none.
+- `boot_noise.sh` (10,000 resamples, seed 42, N = 200); baseline and truth sha256 printed equal to the gate's.
+- `departure.py` ran on `mean-ft-c-s0` (25,000-step checkpoints) and on the dense run; `hybrid.py` on the dense run at 101,000.
+#### Notes
+- Follow-up 3 is one run, one seed, 10-20 episodes per number. The mechanism is the agent's reading, not tested.
+- Neural-fly and no-evade outputs of gate-noise are in `runs/_download103n/measure`, not tabulated.
 
 ## Management Notes
 ### Follow-up Candidates

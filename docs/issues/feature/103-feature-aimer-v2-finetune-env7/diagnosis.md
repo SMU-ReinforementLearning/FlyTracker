@@ -5,6 +5,9 @@ Date: 2026-11-28. No training. Ordered by the user after the verdict of `gate-ga
 
 ## Answer
 
+Read Follow-up 3 first: it is the latest and the closest look. The paragraph below is the first answer; the drift it
+describes is real, but removing it (Follow-up 2) did not keep the captures.
+
 The critic was wrong, and the phase that was meant to protect the actor made it wrong. While only the critic was
 trained (steps 50,000-100,000, actor frozen at aimer v2), its value for v2's own behaviour drifted down by about 5 at
 the start of an episode, although the behaviour and its real return did not change. The actor was then updated against
@@ -162,6 +165,64 @@ capture term is too small to stand out from the critic's error. This accounts fo
 of v2 and for captures not coming back after fine-tuning collapses. It does not account for the first departure in
 fine-tuning (point 4), which is still open. `gate-noise.md` tests both points by training.
 
+## Follow-up 3: the captures go in the first 1,000 actor updates, through a small change of aim near the fly
+
+`gate-noise.md` rejected both points of the reading above: a lower entropy target and a capture reward of 50, from
+scratch and from v2, were all worse than v2 and worse than their controls, and no declared reading was supported. The
+two observations of Follow-up 2 stand as measurements; neither is the cause. Fine-tuning lost the captures at the
+first evaluation after the actor updates began in all 21 fine-tuning runs of this issue's gates.
+
+So the first departure was looked at directly. One run (`mean-ft-c` seed 0 again: v2 seed 0, 50,000 steps of data,
+50,000 steps of critic only, mean target) was repeated to 130,000 steps with a checkpoint every 1,000 steps. All
+rollouts below are without sampling noise, from seed 20000.
+
+**1. The captures are gone after 1,000 steps of actor updates** (`departure.py`, 10 episodes per checkpoint;
+`g0` = real discounted return from the first step, `q0` = the critic's value of the first state and action):
+
+| step | capture | g0 | q0 |
+| --- | --- | --- | --- |
+| 100,000 (actor not yet updated) | 0.9 | -9.86 | -9.74 |
+| 101,000 | 0.1 | -11.40 | -9.78 |
+| 105,000 | 0.0 | -12.87 | -8.89 |
+| 110,000 | 0.0 | -13.00 | -6.99 |
+| 122,000 | 0.0 | -13.00 | -5.80 |
+
+Capture stays between 0.0 and 0.2 at every checkpoint from 101,000 to 122,000. The critic is right before the actor
+moves and then drifts upward while the real return stays near -13.
+
+**2. The actor moved least near the fly.** On the 4,543 states v2 visits in 20 episodes (`near`: fly in view and beam
+within 5 mm, 21%; `far`: in view and farther, 24%; `lost`: not in view, 55%), mean absolute difference between the
+action at 101,000 and v2's action, as a share of the action range: near 0.128, far 0.274, lost 0.620. Action standard
+deviation near the fly: 0.054 at 100,000, 0.082 at 101,000, 0.214 at 122,000.
+
+**3. The change near the fly alone removes the captures** (`hybrid.py`, 20 episodes; the actor of step 101,000 in
+the named bands, v2 in the others):
+
+| actor of 101,000 used in | capture | mean steps |
+| --- | --- | --- |
+| none (v2) | 0.90 | 227 |
+| near | 0.05 | 494 |
+| far | 0.80 | 295 |
+| lost | 0.85 | 226 |
+| near and far | 0.00 | 500 |
+| all | 0.05 | 493 |
+
+The largest change (lost states) is harmless; the smallest (near the fly) costs everything.
+
+**4. The critic promised almost nothing for the move.** On v2's states, the critic's value of the new actor's action
+minus its value of v2's action at 101,000: near +0.039, far +0.046, lost +0.069. The real start return fell by 1.5.
+
+Reading (the agent's, not tested): near the fly v2 acts within a standard deviation of 0.054, so a critic trained on
+v2's data has seen nothing 0.13 away and its slope there is noise. Adam moves the actor by about the learning rate per
+step whatever the size of the slope, so 1,000 steps are enough to leave the narrow region where the aim holds a
+1.25 mm circle for 0.15 s. This would also explain why changing what the critic aims at (min or mean target, discount,
+entropy target, capture reward) did not help: none of them gives the critic information about actions it has not
+seen. Not shown: that this is the mechanism rather than one consistent with it, and whether the same holds for
+training from scratch. Tests that would decide it, none run yet: a much smaller actor learning rate; a penalty for
+leaving v2's action near the fly; wider action noise while the critic alone is trained.
+
+Limits of this follow-up: one run, one seed; 10-20 episodes per number; the hybrid test was done at one checkpoint.
+
 ## Limits
 
 30 episodes per checkpoint, three runs, one condition (`g99-ft`). Checkpoints exist every 25,000 steps, so "within
@@ -173,4 +234,8 @@ fine-tuning (point 4), which is still open. `gate-noise.md` tests both points by
 python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/value_check.py --config <run> \
     --model <label>=<run>/checkpoints/step_0100000.zip --next <run>/checkpoints/step_0125000.zip --episodes 30 --out <dir>
 python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/value_pairs.py <dir> <label A> <label B>
+# Follow-up 3: train with `--steps 130000 --eval-every 1000 --eval-episodes 1` (other flags as `mean-ft-c`), then
+python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/departure.py --run <run> --ref-step 100000 \
+    --steps 100000,101000,...,122000 --out <file.json>
+python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/hybrid.py --run <run> --ref-step 100000 --step 101000
 ```
