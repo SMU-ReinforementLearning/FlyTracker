@@ -28,6 +28,7 @@ def box(ax, x0, cy, w, h, text, kind, size=8):  # figcheck: diagram
         "rule": dict(facecolor=RULE_FILL, edgecolor=INK),
         "model": dict(facecolor=MODEL_FILL, edgecolor=ACCENT),
         "none": dict(facecolor="white", edgecolor=GRAY, linestyle=(0, (3, 3))),
+        "plain": dict(facecolor="white", edgecolor=INK),
     }
     style = dict(linewidth=1.0, linestyle="-")
     style.update(kinds[kind])
@@ -43,6 +44,80 @@ def arrow(ax, p, q, scale=9):  # figcheck: diagram
 def rail(ax, pts):  # figcheck: diagram
     ax.plot([p[0] for p in pts], [p[1] for p in pts], color=INK, linewidth=1.0,
             solid_capstyle="butt", solid_joinstyle="miter")
+
+
+def sac_parts():  # figcheck: diagram
+    """What SAC holds and what each part hands to the next."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.3))
+    ax.set_xlim(0, 104)
+    ax.set_ylim(0, 56)
+    ax.axis("off")
+    W, H = 20, 8
+    top, low = 47, 19
+    xe, xa, xt = 2, 37, 79        # left edges: 환경 / actor and critic / target network
+    PAD, HI, GAP = 1.5, 6.5, 1.5   # a pair of networks sits in one outline
+    GH = 2 * HI + GAP + 2 * PAD
+    WT = W + 2.5
+
+    def pair(x0, w, name):
+        ax.add_patch(Rectangle((x0 - PAD, low - GH / 2), w + 2 * PAD, GH, facecolor="white", edgecolor=GRAY, linewidth=0.8))
+        for k, dy in ((1, 1), (2, -1)):
+            box(ax, x0, low + dy * (HI + GAP) / 2, w, HI, f"{name} {k}", "model", size=9)
+
+    def label(x, y, text, ha="center", va="center"):
+        ax.text(x, y, text, ha=ha, va=va, fontsize=8, color=INK)
+
+    box(ax, xe, top, W, H, "환경", "plain", size=9)
+    box(ax, xa, top, W, H, "actor", "model", size=9)
+    box(ax, xe, low, W, H, "replay buffer", "plain", size=9)
+    pair(xa, W, "critic")
+    pair(xt, WT, "target network")
+
+    mid = (xe + W + xa) / 2
+    arrow(ax, (xe + W, top + 2), (xa, top + 2))
+    label(mid, top + 3.9, "관측")
+    arrow(ax, (xa, top - 2), (xe + W, top - 2))
+    label(mid, top - 3.9, "행동")
+    arrow(ax, (xe + W / 2, top - H / 2), (xe + W / 2, low + H / 2))
+    label(xe + W / 2 + 1.5, (top + low) / 2, "경험", ha="left")
+    arrow(ax, (xe + W, low), (xa - PAD, low))
+    label((xe + W + xa - PAD) / 2, low + 1.9, "경험 256개")
+    arrow(ax, (xa + W / 2, low + GH / 2), (xa + W / 2, top - H / 2))
+    label(xa + W / 2 + 1.5, (low + GH / 2 + top - H / 2) / 2, "둘 중 작은 Q값", ha="left")
+    mid2 = (xa + W + xt) / 2
+    arrow(ax, (xt - PAD, low + 2), (xa + W + PAD, low + 2))
+    label(mid2, low + 3.9, "둘 중 작은 목표값")
+    arrow(ax, (xa + W + PAD, low - 2), (xt - PAD, low - 2))
+    label(mid2, low - 3.9, "가중치 0.5%")
+
+    box(ax, xe, 3, 4, 3.0, "", "model")
+    label(xe + 5.5, 3, "신경망", ha="left")
+
+    for ext in ("png", "svg"):
+        fig.savefig(HERE / f"sac-parts.{ext}", metadata={"Date": None} if ext == "svg" else None)
+    plt.close(fig)
+
+
+def action_space():
+    """Turn actions an agent can pick: the five discrete ones (wrappers.DISCRETE_ACTIONS) against the continuous square."""
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.5), sharey=True)
+    for ax, name in zip(axes, ["이산 행동", "연속 행동"]):
+        ax.set_title(name, fontsize=10, color="#333333")
+        ax.set_xlim(-1.3, 1.3)
+        ax.set_ylim(-1.3, 1.3)
+        ax.set_aspect("equal")
+        ax.set_xticks([-1, 0, 1])
+        ax.set_yticks([-1, 0, 1])
+        ax.set_xlabel("좌우 회전")
+    axes[0].set_ylabel("위아래 회전")
+    xs, ys = zip((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))
+    axes[0].plot(xs, ys, "o", color="#8c8c8c", markersize=9, markeredgecolor="#333333", zorder=5)
+    axes[1].add_patch(Rectangle((-1, -1), 2, 2, facecolor="#0072B2", edgecolor="none", alpha=0.15, zorder=3))
+    axes[1].add_patch(Rectangle((-1, -1), 2, 2, facecolor="none", edgecolor="#0072B2", linewidth=1.6, zorder=4))
+    fig.tight_layout()
+    for ext in ("png", "svg"):
+        fig.savefig(HERE / f"action-space.{ext}", metadata={"Date": None} if ext == "svg" else None)
+    plt.close(fig)
 
 
 def aimer_history():  # figcheck: diagram
@@ -183,5 +258,7 @@ def aim_rule():
 
 
 if __name__ == "__main__":
+    sac_parts()
+    action_space()
     aimer_history()
     aim_rule()
