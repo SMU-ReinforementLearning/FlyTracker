@@ -153,6 +153,13 @@ def main() -> None:
         help="sac 의 entropy 목표. 주지 않으면 SB3 의 기본값(-행동 차원 수)이나 불러온 모델의 값을 쓴다. "
         "낮출수록 학습 중 행동에 섞이는 noise 가 작아진다",
     )
+    p.add_argument(
+        "--actor-lr",
+        type=float,
+        default=None,
+        help="sac 에서 actor 만의 learning rate. 주지 않으면 critic 과 같은 값(SB3 의 기본값 3e-4 나 불러온 모델의 값)을 쓴다. "
+        "낮출수록 actor 가 한 step 에 바뀌는 폭이 작아진다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -230,6 +237,10 @@ def main() -> None:
         if args.algo != "sac":
             p.error("--target-entropy 는 sac 에서만 쓴다")
         algo_cfg["targetEntropy"] = args.target_entropy
+    if args.actor_lr is not None:
+        if args.algo != "sac":
+            p.error("--actor-lr 는 sac 에서만 쓴다")
+        algo_cfg["actorLr"] = args.actor_lr
     run =RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
@@ -262,6 +273,17 @@ def main() -> None:
                     self.critic_target = real
 
         algo_class = MeanTarget
+    if args.actor_lr is not None:
+        # SB3 는 학습할 때마다 모든 optimizer 의 learning rate 를 같은 값으로 다시 맞춘다. 그 뒤에 actor 것만 바꾼다.
+        actor_lr = args.actor_lr
+
+        class ActorLR(algo_class):
+            def _update_learning_rate(self, optimizers):
+                super()._update_learning_rate(optimizers)
+                for group in self.actor.optimizer.param_groups:
+                    group["lr"] = actor_lr
+
+        algo_class = ActorLR
     if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
         if args.init_warmup:
             # SB3 는 learning_starts 전에는 무작위 행동을 쓰고 network 를 고치지 않는다. 고치지 않는 것은 그대로 두고,

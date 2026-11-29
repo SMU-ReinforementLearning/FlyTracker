@@ -38,6 +38,8 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-11-29 (UTC) — user ordered: document and commit the conclusion (done, afda7d9), then run the next experiment on a good rented instance, not the laptop ("먼저 이 결론과 그 증거, 진행한 실험 문서화해서 커밋하고, 다음 실험은 노트북 말고, 좋은 인스턴스 빌려서 진행해"). Read as approval of the option commit, the gate commit and renting; the verdict commit goes through review. Next experiment: `gate-lr.md` — `mean-ft-c` plus `--actor-lr` 3e-5 / 1e-5 / 1e-6 (`lr10-ft`, `lr30-ft`, `lr300-ft`), 3 seeds, 9 runs of 500,000 steps. Option `--actor-lr` added (smoke `runs/_ops103/smoke6.sh`: saved actor lr 1e-5, critic 3e-4; 288 tests passed). Helpers to derive from the noise ones: `remote_run_lr.sh` (runs dir `runs/g103l`, archive `/root/runs-g103l.tgz`), `up_lr.sh`, `steps_lr.sh`, `fetch_lr.sh`, `boot_lr.sh`.
+
 2026-11-28 21:55 UTC (11-29 06:55 KST) — first-departure analysis DONE (uncommitted: `diagnosis/departure.py`, `diagnosis/hybrid.py`; not yet written into `diagnosis.md`). Dense run `runs/_diag103/dense/` finished (130,000 steps, checkpoint every 1,000; single run, seed 0). Measured (`runs/_ops103/dep_dense.sh 100000 122000 dense-ft-c-s0`, `hyb.sh 101000 20`; deterministic rollouts, 10-20 episodes from seed 20000):
 - The captures are lost within the **first 1,000 actor-update steps**: capture 0.9 at step 100,000, 0.1 at 101,000, 0.0-0.2 through 122,000.
 - At 101,000 the actor's action differs from v2's by 0.128 (near: beam within 5 mm), 0.274 (far), 0.620 (lost) of the action range; action std near the fly 0.054 -> 0.082.
@@ -281,6 +283,26 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 #### Notes
 - Follow-up 3 is one run, one seed, 10-20 episodes per number. The mechanism is the agent's reading, not tested.
 - Neural-fly and no-evade outputs of gate-noise are in `runs/_download103n/measure`, not tabulated.
+
+### feat: SAC에서 actor의 learning rate만 따로 정하는 옵션 넣기 (#103)
+> why: Follow-up 3 reads the loss of captures as the actor moving faster than the critic can judge; the test needs a slower actor
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--actor-lr <float>` (sac only): a subclass resets the actor optimizer's learning rate after SB3's per-train update of all optimizers. Recorded as `algo.actorLr` only when given; default behaviour unchanged.
+- README: one paragraph.
+#### Verification
+- `runs/_ops103/smoke6.sh`: fine-tuning and from-scratch runs with `--actor-lr 1e-5` save actor lr 1e-5 and critic lr 3e-4; a run without it saves 3e-4 for both; `--algo td3 --actor-lr` is refused; `config.json` has `actorLr` only in the two runs that gave it.
+- `pytest -q`: 288 passed.
+
+### docs: actor의 learning rate를 낮춘 이어 학습을 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the run on the rented instance needs its rules before training
+#### Scope
+`gate-lr.md` (new), this doc.
+#### Changes
+- Three candidates (`lr10-ft` 3e-5, `lr30-ft` 1e-5, `lr300-ft` 1e-6), each a gate against v2 on `time`; control `mean-ft-c`. Readings declared: survives the first actor updates (2 of 3 captures at step 125,000 in two of three runs), keeps capturing, and that `lr300-ft` alone is not support because an unmoved actor captures by construction.
+#### Verification
+- Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
 
 ## Management Notes
 ### Follow-up Candidates

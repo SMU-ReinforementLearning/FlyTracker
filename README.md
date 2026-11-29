@@ -301,6 +301,8 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--target-entropy`는 SAC의 entropy 목표다. 주지 않으면 SB3의 기본값인 −(행동 차원 수)나 불러온 모델의 값을 쓴다. 낮출수록 학습 중 행동에 섞이는 noise가 작아진다. 준 값은 `algo.targetEntropy`에 남는다.
 
+`--actor-lr`은 SAC에서 actor만의 learning rate다. 주지 않으면 critic과 같은 값을 쓴다. 낮출수록 actor가 한 step에 바뀌는 폭이 작아진다. 준 값은 `algo.actorLr`에 남는다.
+
 ```sh
 uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --gamma 0.999 --init-from runs/<조준기 실행 id> --init-warmup 50000 --init-critic-steps 50000
 ```
