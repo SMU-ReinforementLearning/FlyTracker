@@ -54,7 +54,7 @@ def aimer_history():  # figcheck: diagram
     COL = [23, 49, 75]        # left edge of the v0, v1, v2 columns
     BW, BG, BH = 7.4, 0.5, 6.5
     CW = 3 * BW + 2 * BG
-    y1, y2, y3, y4, y5, y6 = 85, 74, 63.5, 50, 33, 19
+    y1, y2, y3, y4, y5, y6 = 84, 74, 63.5, 49.5, 33, 19
     DY = 0.5                  # boxes sit this far below the row centre
 
     def bx(c, k):             # centre x of part k (0 탐색, 1 조준, 2 발사) in column c
@@ -80,7 +80,7 @@ def aimer_history():  # figcheck: diagram
         ax.text(1, y + 1.4, lines, ha="left", va="top", fontsize=7.5, color=INK, linespacing=1.45)
 
     def card(c, y, title, parts):
-        ax.text(COL[c] + CW / 2, y + 5.2, title, ha="center", va="center", fontsize=7, color=INK)
+        ax.text(COL[c] + CW / 2, y + 4.1, title, ha="center", va="bottom", fontsize=7, color=INK, linespacing=1.35)
         for k, kind in enumerate(parts):
             x0 = COL[c] + k * (BW + BG)
             if kind == "mixed":
@@ -104,14 +104,14 @@ def aimer_history():  # figcheck: diagram
     env(y6, "환경 버전 7", "빔에 닿으면\n달아나는 초파리")
 
     card(0, y1, "feedback 조준 · 99.5%", ["rule", "rule", "none"])
-    card(2, y1, "첫 SAC 모델 · 98.0%", ["model", "model", "none"])
+    card(2, y1, "첫 SAC 모델 · 98.0%\n각속도 행동", ["model", "model", "none"])
     score(0, y2, "2.5%")
     score(2, y2, "0.1%")
     card(0, y3, "feedforward + feedback · 100%", ["rule", "rule", "none"])
-    card(1, y4, "조준 보조 모델 · 97.5%", ["model", "mixed", "none"])
+    card(1, y4, "조준 보조 모델 · 97.5%\n각속도 행동", ["model", "mixed", "none"])
     card(0, y5, "발사 규칙 추가 · 99.0%", ["rule", "rule", "rule"])
     card(1, y5, "포획기 v1 · 97.3%", ["model", "mixed", "rule"])
-    card(2, y5, "각가속도 모델 · 98.2%", ["model", "model", "rule"])
+    card(2, y5, "각가속도 모델 · 98.2%\n각가속도 행동", ["model", "model", "rule"])
     score(0, y6, "96.0%")
     score(1, y6, "78.0%")
     score(2, y6, "포획기 v2로 결정 · 84.3%")
@@ -128,7 +128,7 @@ def aimer_history():  # figcheck: diagram
     # aim rule: revised v0 -> aim-assist model
     ya = y3 - DY
     rail(ax, [(COL[0] + CW, ya), (bx(1, 1), ya)])
-    arrow(ax, (bx(1, 1), ya), (bx(1, 1), top(y4)))
+    arrow(ax, (bx(1, 1), ya), (bx(1, 1), top(y4) + 2.0))
     note((COL[0] + CW + bx(1, 1)) / 2 + 0.5, ya + 1.9, "조준 규칙")
 
     # aim-assist model -> v1 (same model)

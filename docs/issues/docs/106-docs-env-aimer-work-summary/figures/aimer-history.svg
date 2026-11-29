@@ -69,50 +69,50 @@ L 318.816 13.257649
 " clip-path="url(#p97807a8045)" style="fill: none; stroke: #d9d9d9; stroke-width: 0.8; stroke-linecap: square"/>
    </g>
    <g id="patch_2">
-    <path d="M 107.055 102.961856 
-L 138.024 102.961856 
-L 138.024 71.012412 
-L 107.055 71.012412 
+    <path d="M 107.055 107.877155 
+L 138.024 107.877155 
+L 138.024 75.927711 
+L 107.055 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #e6e6e6; stroke: #333333; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
-    <path d="M 140.1165 102.961856 
-L 171.0855 102.961856 
-L 171.0855 71.012412 
-L 140.1165 71.012412 
+    <path d="M 140.1165 107.877155 
+L 171.0855 107.877155 
+L 171.0855 75.927711 
+L 140.1165 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #e6e6e6; stroke: #333333; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
-    <path d="M 173.178 102.961856 
-L 204.147 102.961856 
-L 204.147 71.012412 
-L 173.178 71.012412 
+    <path d="M 173.178 107.877155 
+L 204.147 107.877155 
+L 204.147 75.927711 
+L 173.178 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #ffffff; stroke-dasharray: 3,3; stroke-dashoffset: 0; stroke: #8c8c8c; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
-    <path d="M 324.675 102.961856 
-L 355.644 102.961856 
-L 355.644 71.012412 
-L 324.675 71.012412 
+    <path d="M 324.675 107.877155 
+L 355.644 107.877155 
+L 355.644 75.927711 
+L 324.675 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #dbe9f4; stroke: #0072b2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
-    <path d="M 357.7365 102.961856 
-L 388.7055 102.961856 
-L 388.7055 71.012412 
-L 357.7365 71.012412 
+    <path d="M 357.7365 107.877155 
+L 388.7055 107.877155 
+L 388.7055 75.927711 
+L 357.7365 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #dbe9f4; stroke: #0072b2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
-    <path d="M 390.798 102.961856 
-L 421.767 102.961856 
-L 421.767 71.012412 
-L 390.798 71.012412 
+    <path d="M 390.798 107.877155 
+L 421.767 107.877155 
+L 421.767 75.927711 
+L 390.798 75.927711 
 z
 " clip-path="url(#p97807a8045)" style="fill: #ffffff; stroke-dasharray: 3,3; stroke-dashoffset: 0; stroke: #8c8c8c; stroke-linejoin: miter"/>
    </g>
@@ -141,34 +141,34 @@ z
 " clip-path="url(#p97807a8045)" style="fill: #ffffff; stroke-dasharray: 3,3; stroke-dashoffset: 0; stroke: #8c8c8c; stroke-linejoin: miter"/>
    </g>
    <g id="patch_11">
-    <path d="M 215.865 274.99732 
-L 246.834 274.99732 
-L 246.834 243.047876 
-L 215.865 243.047876 
+    <path d="M 215.865 277.454969 
+L 246.834 277.454969 
+L 246.834 245.505526 
+L 215.865 245.505526 
 z
 " clip-path="url(#p97807a8045)" style="fill: #dbe9f4; stroke: #0072b2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_12">
-    <path d="M 248.9265 259.022598 
-L 279.8955 259.022598 
-L 279.8955 243.047876 
-L 248.9265 243.047876 
+    <path d="M 248.9265 261.480247 
+L 279.8955 261.480247 
+L 279.8955 245.505526 
+L 248.9265 245.505526 
 z
 " clip-path="url(#p97807a8045)" style="fill: #e6e6e6; stroke: #333333; stroke-linejoin: miter"/>
    </g>
    <g id="patch_13">
-    <path d="M 248.9265 274.99732 
-L 279.8955 274.99732 
-L 279.8955 259.022598 
-L 248.9265 259.022598 
+    <path d="M 248.9265 277.454969 
+L 279.8955 277.454969 
+L 279.8955 261.480247 
+L 248.9265 261.480247 
 z
 " clip-path="url(#p97807a8045)" style="fill: #dbe9f4; stroke: #0072b2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_14">
-    <path d="M 281.988 274.99732 
-L 312.957 274.99732 
-L 312.957 243.047876 
-L 281.988 243.047876 
+    <path d="M 281.988 277.454969 
+L 312.957 277.454969 
+L 312.957 245.505526 
+L 281.988 245.505526 
 z
 " clip-path="url(#p97807a8045)" style="fill: #ffffff; stroke-dasharray: 3,3; stroke-dashoffset: 0; stroke: #8c8c8c; stroke-linejoin: miter"/>
    </g>
@@ -253,8 +253,8 @@ z
 " clip-path="url(#p97807a8045)" style="fill: #e6e6e6; stroke: #333333; stroke-linejoin: miter"/>
    </g>
    <g id="patch_25">
-    <path d="M 122.5395 102.961856 
-Q 122.5395 128.890058 122.5395 153.700226 
+    <path d="M 122.5395 107.877155 
+Q 122.5395 131.347707 122.5395 153.700226 
 " clip-path="url(#p97807a8045)" style="fill: none; stroke: #333333; stroke-linecap: round"/>
     <path d="M 124.3395 150.100226 
 L 122.5395 153.700226 
@@ -284,17 +284,17 @@ z
    </g>
    <g id="patch_28">
     <path d="M 264.411 192.666062 
-Q 264.411 206.920429 264.411 220.056762 
+Q 264.411 203.233955 264.411 212.683813 
 " clip-path="url(#p97807a8045)" style="fill: none; stroke: #333333; stroke-linecap: round"/>
-    <path d="M 266.211 216.456762 
-L 264.411 220.056762 
-L 262.611 216.456762 
+    <path d="M 266.211 209.083813 
+L 264.411 212.683813 
+L 262.611 209.083813 
 z
 " clip-path="url(#p97807a8045)" style="fill: #333333; stroke: #333333; stroke-linecap: round"/>
    </g>
    <g id="patch_29">
-    <path d="M 231.3495 274.99732 
-Q 231.3495 289.866099 231.3495 303.616844 
+    <path d="M 231.3495 277.454969 
+Q 231.3495 291.094924 231.3495 303.616844 
 " clip-path="url(#p97807a8045)" style="fill: none; stroke: #333333; stroke-linecap: round"/>
     <path d="M 233.1495 300.016844 
 L 231.3495 303.616844 
@@ -303,8 +303,8 @@ z
 " clip-path="url(#p97807a8045)" style="fill: #333333; stroke: #333333; stroke-linecap: round"/>
    </g>
    <g id="patch_30">
-    <path d="M 264.411 274.99732 
-Q 264.411 289.866099 264.411 303.616844 
+    <path d="M 264.411 277.454969 
+Q 264.411 291.094924 264.411 303.616844 
 " clip-path="url(#p97807a8045)" style="fill: none; stroke: #333333; stroke-linecap: round"/>
     <path d="M 266.211 300.016844 
 L 264.411 303.616844 
@@ -854,7 +854,7 @@ z
    </g>
    <g id="text_13">
     <!-- 환경 버전 1 ~ 2 -->
-    <g style="fill: #333333" transform="translate(14.985 70.629607) scale(0.085 -0.085)">
+    <g style="fill: #333333" transform="translate(14.985 75.544906) scale(0.085 -0.085)">
      <defs>
       <path id="MalgunGothicBold-b57" d="M 569 4366 
 L 569 4966 
@@ -1047,7 +1047,7 @@ z
    </g>
    <g id="text_14">
     <!-- 산탄 가정 -->
-    <g style="fill: #333333" transform="translate(14.985 85.958418) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(14.985 90.873717) scale(0.075 -0.075)">
      <defs>
       <path id="MalgunGothic-6cf" d="M 5125 3169 
 L 5125 1081 
@@ -1195,7 +1195,7 @@ z
      <use xlink:href="#MalgunGothic-8bd" transform="translate(335.15625 0)"/>
     </g>
     <!-- 3° 안, 0.2초 유지 -->
-    <g style="fill: #333333" transform="translate(14.985 96.665253) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(14.985 101.580552) scale(0.075 -0.075)">
      <defs>
       <path id="MalgunGothic-16" d="M 416 719 
 Q 891 344 1478 344 
@@ -2155,7 +2155,7 @@ z
    </g>
    <g id="text_19">
     <!-- 환경 버전 5 -->
-    <g style="fill: #333333" transform="translate(14.985 242.665071) scale(0.085 -0.085)">
+    <g style="fill: #333333" transform="translate(14.985 245.12272) scale(0.085 -0.085)">
      <defs>
       <path id="MalgunGothicBold-17" d="M 472 138 
 L 472 928 
@@ -2191,7 +2191,7 @@ z
    </g>
    <g id="text_20">
     <!-- 벌점을 빔까지 -->
-    <g style="fill: #333333" transform="translate(14.985 257.993881) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(14.985 260.451531) scale(0.075 -0.075)">
      <defs>
       <path id="MalgunGothic-623" d="M 1038 2663 
 L 1038 5288 
@@ -2391,7 +2391,7 @@ z
      <use xlink:href="#MalgunGothic-90f" transform="translate(535.15625 0)"/>
     </g>
     <!-- 거리로 교체 -->
-    <g style="fill: #333333" transform="translate(14.985 268.868881) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(14.985 271.326531) scale(0.075 -0.075)">
      <defs>
       <path id="MalgunGothic-2a0" d="M 4897 -563 
 L 4897 2663 
@@ -2885,7 +2885,7 @@ z
    </g>
    <g id="text_25">
     <!-- feedback 조준 · 99.5% -->
-    <g style="fill: #333333" transform="translate(120.409594 61.125028) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(120.409594 67.226511) scale(0.07 -0.07)">
      <defs>
       <path id="MalgunGothic-49" d="M 2128 4422 
 Q 1975 4506 1778 4506 
@@ -3162,7 +3162,7 @@ z
    </g>
    <g id="text_26">
     <!-- 규칙 -->
-    <g style="fill: #333333" transform="translate(114.5395 89.637603) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(114.5395 94.552902) scale(0.08 -0.08)">
      <defs>
       <path id="MalgunGothic-30d" d="M 1875 -563 
 L 1875 2228 
@@ -3229,14 +3229,14 @@ z
    </g>
    <g id="text_27">
     <!-- 규칙 -->
-    <g style="fill: #333333" transform="translate(147.601 89.637603) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(147.601 94.552902) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-30d"/>
      <use xlink:href="#MalgunGothic-9d5" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_28">
     <!-- 없음 -->
-    <g style="fill: #333333" transform="translate(180.6625 89.598228) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(180.6625 94.513527) scale(0.08 -0.08)">
      <defs>
       <path id="MalgunGothic-7f7" d="M 3897 4159 
 L 4959 4159 
@@ -3343,7 +3343,7 @@ z
    </g>
    <g id="text_29">
     <!-- 첫 SAC 모델 · 98.0% -->
-    <g style="fill: #333333" transform="translate(341.180687 61.272137) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(341.180687 57.868933) scale(0.07 -0.07)">
      <defs>
       <path id="MalgunGothic-98e" d="M 3763 2125 
 Q 2741 2619 2303 3406 
@@ -3577,24 +3577,135 @@ z
      <use xlink:href="#MalgunGothic-13" transform="translate(776.71875 0)"/>
      <use xlink:href="#MalgunGothic-8" transform="translate(831.796875 0)"/>
     </g>
+    <!-- 각속도 행동 -->
+    <g style="fill: #333333" transform="translate(354.490531 67.248386) scale(0.07 -0.07)">
+     <defs>
+      <path id="MalgunGothic-b2d" d="M 5075 1772 
+L 5075 3231 
+L 4372 3231 
+L 4372 1947 
+L 3909 1947 
+L 3909 5344 
+L 4372 5344 
+L 4372 3641 
+L 5075 3641 
+L 5075 5466 
+L 5538 5466 
+L 5538 1772 
+L 5075 1772 
+z
+M 459 4275 
+L 459 4684 
+L 1784 4684 
+L 1784 5416 
+L 2247 5416 
+L 2247 4684 
+L 3559 4684 
+L 3559 4275 
+L 459 4275 
+z
+M 2022 1997 
+Q 1431 1997 1070 2284 
+Q 709 2572 709 3003 
+Q 709 3438 1071 3722 
+Q 1434 4006 2022 4006 
+Q 2609 4006 2971 3722 
+Q 3334 3438 3334 3003 
+Q 3334 2569 2976 2283 
+Q 2619 1997 2022 1997 
+z
+M 2022 3622 
+Q 1656 3622 1404 3448 
+Q 1153 3275 1153 3003 
+Q 1153 2738 1406 2563 
+Q 1659 2388 2022 2388 
+Q 2391 2388 2645 2563 
+Q 2900 2738 2900 3003 
+Q 2900 3275 2644 3448 
+Q 2388 3622 2022 3622 
+z
+M 3547 -513 
+Q 2556 -513 2036 -227 
+Q 1516 59 1516 569 
+Q 1516 1084 2037 1367 
+Q 2559 1650 3547 1650 
+Q 4534 1650 5054 1364 
+Q 5575 1078 5575 569 
+Q 5575 63 5056 -225 
+Q 4538 -513 3547 -513 
+z
+M 3547 1253 
+Q 2016 1253 2016 569 
+Q 2016 -116 3547 -116 
+Q 5081 -116 5081 569 
+Q 5081 1253 3547 1253 
+z
+" transform="scale(0.015625)"/>
+      <path id="MalgunGothic-470" d="M 403 2119 
+L 403 2534 
+L 2963 2534 
+L 2963 3316 
+L 1338 3316 
+L 1338 5325 
+L 5081 5325 
+L 5081 4909 
+L 1813 4909 
+L 1813 3731 
+L 5153 3731 
+L 5153 3316 
+L 3438 3316 
+L 3438 2534 
+L 5997 2534 
+L 5997 2119 
+L 403 2119 
+z
+M 3200 -513 
+Q 2247 -513 1740 -211 
+Q 1234 91 1234 603 
+Q 1234 1116 1742 1416 
+Q 2250 1716 3200 1716 
+Q 4150 1716 4658 1416 
+Q 5166 1116 5166 603 
+Q 5166 91 4659 -211 
+Q 4153 -513 3200 -513 
+z
+M 3200 1319 
+Q 2478 1319 2103 1126 
+Q 1728 934 1728 603 
+Q 1728 272 2104 78 
+Q 2481 -116 3200 -116 
+Q 3919 -116 4295 78 
+Q 4672 272 4672 603 
+Q 4672 934 4295 1126 
+Q 3919 1319 3200 1319 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#MalgunGothic-27d"/>
+     <use xlink:href="#MalgunGothic-716" transform="translate(100 0)"/>
+     <use xlink:href="#MalgunGothic-466" transform="translate(200 0)"/>
+     <use xlink:href="#MalgunGothic-3" transform="translate(300 0)"/>
+     <use xlink:href="#MalgunGothic-b2d" transform="translate(335.15625 0)"/>
+     <use xlink:href="#MalgunGothic-470" transform="translate(435.15625 0)"/>
+    </g>
    </g>
    <g id="text_30">
     <!-- 모델 -->
-    <g style="fill: #333333" transform="translate(332.1595 89.602603) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(332.1595 94.517902) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-5bb"/>
      <use xlink:href="#MalgunGothic-459" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_31">
     <!-- 모델 -->
-    <g style="fill: #333333" transform="translate(365.221 89.602603) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(365.221 94.517902) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-5bb"/>
      <use xlink:href="#MalgunGothic-459" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_32">
     <!-- 없음 -->
-    <g style="fill: #333333" transform="translate(398.2825 89.598228) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(398.2825 94.513527) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-7f7"/>
      <use xlink:href="#MalgunGothic-878" transform="translate(100 0)"/>
     </g>
@@ -3619,7 +3730,7 @@ z
    </g>
    <g id="text_35">
     <!-- feedforward + feedback · 100% -->
-    <g style="fill: #333333" transform="translate(105.245844 166.747491) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(105.245844 167.984671) scale(0.07 -0.07)">
      <defs>
       <path id="MalgunGothic-52" d="M 316 1600 
 Q 316 2419 761 2889 
@@ -3753,7 +3864,7 @@ z
    </g>
    <g id="text_39">
     <!-- 조준 보조 모델 · 97.5% -->
-    <g style="fill: #333333" transform="translate(228.24725 233.293929) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(228.24725 227.45331) scale(0.07 -0.07)">
      <defs>
       <path id="MalgunGothic-63f" d="M 3438 2053 
 L 3438 756 
@@ -3811,24 +3922,33 @@ z
      <use xlink:href="#MalgunGothic-18" transform="translate(894.53125 0)"/>
      <use xlink:href="#MalgunGothic-8" transform="translate(949.609375 0)"/>
     </g>
+    <!-- 각속도 행동 -->
+    <g style="fill: #333333" transform="translate(245.680531 236.8262) scale(0.07 -0.07)">
+     <use xlink:href="#MalgunGothic-27d"/>
+     <use xlink:href="#MalgunGothic-716" transform="translate(100 0)"/>
+     <use xlink:href="#MalgunGothic-466" transform="translate(200 0)"/>
+     <use xlink:href="#MalgunGothic-3" transform="translate(300 0)"/>
+     <use xlink:href="#MalgunGothic-b2d" transform="translate(335.15625 0)"/>
+     <use xlink:href="#MalgunGothic-470" transform="translate(435.15625 0)"/>
+    </g>
    </g>
    <g id="text_40">
     <!-- 모델 -->
-    <g style="fill: #333333" transform="translate(223.3495 261.638067) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(223.3495 264.095716) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-5bb"/>
      <use xlink:href="#MalgunGothic-459" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_41">
     <!-- 규칙 -->
-    <g style="fill: #333333" transform="translate(257.411 253.354397) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(257.411 255.812047) scale(0.07 -0.07)">
      <use xlink:href="#MalgunGothic-30d"/>
      <use xlink:href="#MalgunGothic-9d5" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_42">
     <!-- + 보정 -->
-    <g style="fill: #333333" transform="translate(253.728344 269.298494) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(253.728344 271.756143) scale(0.07 -0.07)">
      <use xlink:href="#MalgunGothic-e"/>
      <use xlink:href="#MalgunGothic-3" transform="translate(70.0625 0)"/>
      <use xlink:href="#MalgunGothic-63f" transform="translate(105.21875 0)"/>
@@ -3837,14 +3957,14 @@ z
    </g>
    <g id="text_43">
     <!-- 없음 -->
-    <g style="fill: #333333" transform="translate(289.4725 261.633692) scale(0.08 -0.08)">
+    <g style="fill: #333333" transform="translate(289.4725 264.091341) scale(0.08 -0.08)">
      <use xlink:href="#MalgunGothic-7f7"/>
      <use xlink:href="#MalgunGothic-878" transform="translate(100 0)"/>
     </g>
    </g>
    <g id="text_44">
     <!-- 발사 규칙 추가 · 99.0% -->
-    <g style="fill: #333333" transform="translate(119.43725 316.907058) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(119.43725 317.98168) scale(0.07 -0.07)">
      <use xlink:href="#MalgunGothic-608"/>
      <use xlink:href="#MalgunGothic-6cc" transform="translate(100 0)"/>
      <use xlink:href="#MalgunGothic-3" transform="translate(200 0)"/>
@@ -3886,7 +4006,7 @@ z
    </g>
    <g id="text_48">
     <!-- 포획기 v1 · 97.3% -->
-    <g style="fill: #333333" transform="translate(236.344281 316.881355) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(236.344281 317.955977) scale(0.07 -0.07)">
      <defs>
       <path id="MalgunGothic-ae6" d="M 997 4897 
 L 5403 4897 
@@ -4048,7 +4168,7 @@ z
    </g>
    <g id="text_53">
     <!-- 각가속도 모델 · 98.2% -->
-    <g style="fill: #333333" transform="translate(338.287719 316.854011) scale(0.07 -0.07)">
+    <g style="fill: #333333" transform="translate(338.287719 308.478633) scale(0.07 -0.07)">
      <use xlink:href="#MalgunGothic-27d"/>
      <use xlink:href="#MalgunGothic-27c" transform="translate(100 0)"/>
      <use xlink:href="#MalgunGothic-716" transform="translate(200 0)"/>
@@ -4064,6 +4184,16 @@ z
      <use xlink:href="#MalgunGothic-11" transform="translate(837.5 0)"/>
      <use xlink:href="#MalgunGothic-15" transform="translate(859.375 0)"/>
      <use xlink:href="#MalgunGothic-8" transform="translate(914.453125 0)"/>
+    </g>
+    <!-- 각가속도 행동 -->
+    <g style="fill: #333333" transform="translate(350.990531 317.928633) scale(0.07 -0.07)">
+     <use xlink:href="#MalgunGothic-27d"/>
+     <use xlink:href="#MalgunGothic-27c" transform="translate(100 0)"/>
+     <use xlink:href="#MalgunGothic-716" transform="translate(200 0)"/>
+     <use xlink:href="#MalgunGothic-466" transform="translate(300 0)"/>
+     <use xlink:href="#MalgunGothic-3" transform="translate(400 0)"/>
+     <use xlink:href="#MalgunGothic-b2d" transform="translate(435.15625 0)"/>
+     <use xlink:href="#MalgunGothic-470" transform="translate(535.15625 0)"/>
     </g>
    </g>
    <g id="text_54">
@@ -4242,15 +4372,15 @@ z
    </g>
    <g id="text_61">
     <g id="patch_38">
-     <path d="M 130.74525 266.389948 
-L 147.39525 266.389948 
-L 147.39525 246.739948 
-L 130.74525 246.739948 
+     <path d="M 130.74525 268.847598 
+L 147.39525 268.847598 
+L 147.39525 249.197598 
+L 130.74525 249.197598 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- 같은 -->
-    <g style="fill: #333333" transform="translate(131.57025 255.020417) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(131.57025 257.478067) scale(0.075 -0.075)">
      <defs>
       <path id="MalgunGothic-28b" d="M 5119 3525 
 L 5119 2272 
@@ -4327,7 +4457,7 @@ z
      <use xlink:href="#MalgunGothic-875" transform="translate(100 0)"/>
     </g>
     <!-- 규칙 -->
-    <g style="fill: #333333" transform="translate(131.57025 263.970613) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(131.57025 266.428262) scale(0.075 -0.075)">
      <use xlink:href="#MalgunGothic-30d"/>
      <use xlink:href="#MalgunGothic-9d5" transform="translate(100 0)"/>
     </g>
@@ -4352,20 +4482,20 @@ z
    </g>
    <g id="text_63">
     <g id="patch_40">
-     <path d="M 239.55525 299.691099 
-L 256.20525 299.691099 
-L 256.20525 280.041099 
-L 239.55525 280.041099 
+     <path d="M 239.55525 300.919924 
+L 256.20525 300.919924 
+L 256.20525 281.269924 
+L 239.55525 281.269924 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- 같은 -->
-    <g style="fill: #333333" transform="translate(240.38025 288.321568) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(240.38025 289.550392) scale(0.075 -0.075)">
      <use xlink:href="#MalgunGothic-28b"/>
      <use xlink:href="#MalgunGothic-875" transform="translate(100 0)"/>
     </g>
     <!-- 모델 -->
-    <g style="fill: #333333" transform="translate(240.38025 297.321568) scale(0.075 -0.075)">
+    <g style="fill: #333333" transform="translate(240.38025 298.550392) scale(0.075 -0.075)">
      <use xlink:href="#MalgunGothic-5bb"/>
      <use xlink:href="#MalgunGothic-459" transform="translate(100 0)"/>
     </g>
@@ -4647,106 +4777,6 @@ Q 4194 -78 4580 147
 Q 4966 372 4966 716 
 Q 4966 1056 4575 1276 
 Q 4184 1497 3481 1497 
-z
-" transform="scale(0.015625)"/>
-      <path id="MalgunGothic-b2d" d="M 5075 1772 
-L 5075 3231 
-L 4372 3231 
-L 4372 1947 
-L 3909 1947 
-L 3909 5344 
-L 4372 5344 
-L 4372 3641 
-L 5075 3641 
-L 5075 5466 
-L 5538 5466 
-L 5538 1772 
-L 5075 1772 
-z
-M 459 4275 
-L 459 4684 
-L 1784 4684 
-L 1784 5416 
-L 2247 5416 
-L 2247 4684 
-L 3559 4684 
-L 3559 4275 
-L 459 4275 
-z
-M 2022 1997 
-Q 1431 1997 1070 2284 
-Q 709 2572 709 3003 
-Q 709 3438 1071 3722 
-Q 1434 4006 2022 4006 
-Q 2609 4006 2971 3722 
-Q 3334 3438 3334 3003 
-Q 3334 2569 2976 2283 
-Q 2619 1997 2022 1997 
-z
-M 2022 3622 
-Q 1656 3622 1404 3448 
-Q 1153 3275 1153 3003 
-Q 1153 2738 1406 2563 
-Q 1659 2388 2022 2388 
-Q 2391 2388 2645 2563 
-Q 2900 2738 2900 3003 
-Q 2900 3275 2644 3448 
-Q 2388 3622 2022 3622 
-z
-M 3547 -513 
-Q 2556 -513 2036 -227 
-Q 1516 59 1516 569 
-Q 1516 1084 2037 1367 
-Q 2559 1650 3547 1650 
-Q 4534 1650 5054 1364 
-Q 5575 1078 5575 569 
-Q 5575 63 5056 -225 
-Q 4538 -513 3547 -513 
-z
-M 3547 1253 
-Q 2016 1253 2016 569 
-Q 2016 -116 3547 -116 
-Q 5081 -116 5081 569 
-Q 5081 1253 3547 1253 
-z
-" transform="scale(0.015625)"/>
-      <path id="MalgunGothic-470" d="M 403 2119 
-L 403 2534 
-L 2963 2534 
-L 2963 3316 
-L 1338 3316 
-L 1338 5325 
-L 5081 5325 
-L 5081 4909 
-L 1813 4909 
-L 1813 3731 
-L 5153 3731 
-L 5153 3316 
-L 3438 3316 
-L 3438 2534 
-L 5997 2534 
-L 5997 2119 
-L 403 2119 
-z
-M 3200 -513 
-Q 2247 -513 1740 -211 
-Q 1234 91 1234 603 
-Q 1234 1116 1742 1416 
-Q 2250 1716 3200 1716 
-Q 4150 1716 4658 1416 
-Q 5166 1116 5166 603 
-Q 5166 91 4659 -211 
-Q 4153 -513 3200 -513 
-z
-M 3200 1319 
-Q 2478 1319 2103 1126 
-Q 1728 934 1728 603 
-Q 1728 272 2104 78 
-Q 2481 -116 3200 -116 
-Q 3919 -116 4295 78 
-Q 4672 272 4672 603 
-Q 4672 934 4295 1126 
-Q 3919 1319 3200 1319 
 z
 " transform="scale(0.015625)"/>
      </defs>

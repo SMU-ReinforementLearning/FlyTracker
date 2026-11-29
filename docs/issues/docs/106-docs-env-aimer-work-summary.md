@@ -84,6 +84,17 @@ One document a teammate or a presentation audience can read once and know: what 
 #### Notes
 - Three statements rest on this session rather than on the repository record; they are named in Current State.
 
+### docs: 그림 1의 학습한 모델 칸에 행동 종류 적기 (#106)
+> why: the user asked when the acceleration action came in; the figure showed it only through a model's name
+#### Scope
+- Figure 1 only.
+#### Changes
+- `figures/make_figures.py`, `figures/aimer-history.png|svg`: the three cells where a trained model first appears carry a second title line with the action kind (첫 SAC 모델 and 조준 보조 모델: 각속도 행동; 각가속도 모델: 각가속도 행동). Row 1 and row 4 moved slightly to make room.
+#### Verification
+- `figcheck.py`: 0 fail, 0 warn. The figure was opened and looked at; a first try with the action in parentheses on one line overflowed the column and was replaced.
+#### Notes
+- The acceleration action is a training-side setting (#88, runs dated 2026-11-25), so it has no environment-version row.
+
 ## Management Notes
 ### Follow-up Candidates
 - Open questions put to the user, unanswered: rename 속도 경고 to 과속; use 적합도 instead of 점수 in the learned-fly section; 조준 방향 versus 조준선; rename 학습 단계별 결과 (it now sits inside 결과); remove the duplicate description of the evolution strategy in 보상 › 초파리; whether the `manuscript_sheet.py` patches go to the kit repository.
