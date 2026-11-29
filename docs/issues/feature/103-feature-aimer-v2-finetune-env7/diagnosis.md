@@ -293,6 +293,85 @@ A critic target between the two (`--critic-min-weight`), with `g99-ft`'s command
 
 Result (added after `gate-mix.md` was measured): the reading above is **not supported**. With weights 0.75, 0.5 and 0.25 the gap near the fly at release shrinks from about -12 to -9.5, -7.4 and -5.6, and in all nine runs the actor still changes its actions near the fly by 0.15 to 0.59 within 25,000 steps and loses the captures (pooled capture 0.488, 0.398, 0.447). The level of the critic's value is not what pulls the actor away. In the table at the top of this section, the row "Why training under version 7 pulls the aimer away" stays open.
 
+## Follow-up 5: the critic's promise for the moved actor against what the moved actions really earn
+
+2026-11-29 (UTC), local, no training. The user asked to check the agent's next reading: near the fly under
+version 7 the critic misjudges which action is better. The reading and the way to decide were written in the
+management document before the six runs were measured; the mirror branch was added after a smoke run of 2 episodes.
+
+Method (`diagnosis/advantage.py`): the reference (checkpoint 100,000, actor = v2) is rolled out without sampling
+noise, 20 episodes; every 7th state is a branch point. There the environment is copied and played without noise,
+at most 300 steps: (a) the reference throughout, (b) the actor of checkpoint 125,000 for h steps (1, 5, 25), then
+the reference, (c) the mirror: the action `2 * a_ref - a_new` for h steps, then the reference. Real gain = discounted
+return of (b) minus (a); the copies replay exactly (asserted), so the difference comes from the h actions alone.
+Promise = `Q(s, a_new) - Q(s, a_ref)`, mean of the two critics, of the critic at 125,000 (the critic at 100,000
+gives the same picture). Runs: `g99-ft` (version 7) and `v6-ft-min` (beam reaction off), seeds 0, 1, 2.
+
+Near the fly (in view, beam within 5 mm), per seed:
+
+| | `g99-ft` (version 7) | `v6-ft-min` (reaction off) |
+| --- | --- | --- |
+| branch points | 137, 183, 210 | 36, 33, 31 |
+| actor's change of action | 0.18, 0.38, 0.21 | 0.04, 0.07, 0.04 |
+| promise, mean | +0.054, +0.114, +0.034 | +0.010, -0.002, +0.011 |
+| share of points with a positive promise | 0.68, 0.75, 0.58 | 0.61, 0.52, 0.65 |
+| real gain, mean, h = 1 | -0.97, -0.64, -0.54 | -0.09, -0.24, -0.00 |
+| real gain, mean, h = 5 | -1.50, -1.45, -1.21 | -0.25, -0.71, -0.21 |
+| real gain, mean, h = 25 | -2.57, -2.79, -2.44 | -0.50, -1.45, -0.51 |
+| real gain, median, h = 25 | -0.86, -1.07, -1.12 | -0.016, -0.011, -0.023 |
+| share of points with a negative real gain, h = 25 | 0.84, 0.84, 0.80 | 0.83, 0.85, 0.97 |
+| captures: reference -> after 25 new actions | 0.97 -> 0.86, 0.65 -> 0.51, 0.88 -> 0.69 | 1.00 -> 1.00 (all three) |
+| mirror: real gain, mean, h = 25 | -2.20, -2.31, -1.87 | -0.14, -1.74, -0.71 |
+| mirror: captures after 25 actions | 0.87, 0.54, 0.69 | 1.00 (all three) |
+| share of points where the new actions do better than the mirror, h = 1 / 25 | 0.56, 0.48, 0.58 / 0.41, 0.27, 0.33 | 0.50, 0.67, 0.48 / 0.42, 0.39, 0.48 |
+| rank correlation of promise and real gain, h = 1 | -0.12, -0.12, -0.06 | -0.21, -0.25, -0.09 |
+
+Away from the fly (`far`, in view and beyond 5 mm), h = 25: promise +0.10, +0.13, +0.10 and real gain -1.99, -1.13,
+-0.64 for `g99-ft`; promise +0.07, +0.12, +0.10 and real gain -0.45, -1.46, -0.17 for `v6-ft-min`. Captures after
+25 new actions: 0.95 -> 0.84, 0.58 -> 0.52, 0.66 -> 0.62 against 1.00 -> 1.00.
+
+Measured:
+
+- Under version 7 near the fly the critic promises a gain for the actor's new actions and the new actions really
+  lose, in all three seeds. This is the outcome the declared reading names as support.
+- The promise carries no information about the real gain: the rank correlation is zero or slightly negative, and
+  the new actions do not do better than the same change in the opposite direction (at h = 25 they do worse in
+  59-73% of points). This holds in both environments. The critic does not rank actions correctly in the control
+  either.
+- What differs between the environments is the cost of a change and the size of the change. With the beam reaction
+  off, 25 changed actions never cost a capture (1.00 -> 1.00, new and mirror) and the median loss is 0.01-0.02; under
+  version 7 they cost 11-19 points of capture near the fly and the median loss is about 1. And near the fly the
+  version-7 critic promises 3-10 times more and the actor moves 3-5 times more.
+- Away from the fly the critic promises a gain that is not there in both environments, and the actor moves about
+  as far in both (0.3-0.5).
+
+Reading (the agent's): the fault is not special to version 7's critic. In both environments the critic cannot tell
+which nearby action is better, and the actor follows differences in its value that are noise. With the beam
+reaction off this is harmless, because every action near v2's still captures. Under version 7 any change of that
+size near the fly loses captures, so the same noise costs return. This fits "any change hurts and the critic does
+not see it" from the declaration, not "the critic points in a wrong direction".
+
+Not explained: why the version-7 critic's promise near the fly is larger and the actor moves farther there
+(the declared comparison does not separate cause and effect: an actor that has moved farther also gets a larger
+promise from the critic trained along with it). And 25 changed actions cost 11-19 points of capture, while the
+whole policy at 125,000 loses far more (evaluations 1, 0, 1 of 3); the rest comes from following the new actor
+throughout, which this measurement does not split.
+
+Size of what the critic would have to resolve: one changed action near the fly changes the real return by about
+0.01 in the median (a few points when a later capture flips), while the same critics value v2's actions 5 to 12
+away from the measured return (`q_ref_err`, Follow-up 4 and `gate-mix.md`). Candidate reasons, none measured:
+(1) the buffer holds v2's own actions, whose spread near the fly is about 0.05, so other actions were hardly seen;
+(2) under version 7 nearly equal states and actions end in a capture or a startle, so the regression target is
+noisy; (3) the network (SB3's default, two layers of 256 for actor and for each critic) smooths a value that
+changes sharply; (4) bootstrapped targets carry the critic's own error. The control's critic has the same network
+and ranks no better, which speaks for (1) and (2) rather than (3). The user ordered the test of (3) on
+2026-11-29: train with a larger network (`gate-net.md`).
+
+Limits: the branch points lie on the reference's own noise-free rollouts, which mostly capture, so a change has
+more to lose than to win; the mirror controls for this. One realisation per branch, heavy-tailed differences
+(means far from medians), no interval computed. `v6-ft-min` has few points near the fly (31-36) because its
+episodes are short. Outputs: `runs/_diag103/advantage/<run>-s<k>.json` (gitignored).
+
 ## Limits
 
 30 episodes per checkpoint, three runs, one condition (`g99-ft`). Checkpoints exist every 25,000 steps, so "within
@@ -307,5 +386,7 @@ python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/value_pa
 # Follow-up 3: train with `--steps 130000 --eval-every 1000 --eval-episodes 1` (other flags as `mean-ft-c`), then
 python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/departure.py --run <run> --ref-step 100000 \
     --steps 100000,101000,...,122000 --out <file.json>
+# Follow-up 5
+python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/advantage.py --run <run> --ref-step 100000 \n    --new-step 125000 --out <file.json>
 python docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis/hybrid.py --run <run> --ref-step 100000 --step 101000
 ```
