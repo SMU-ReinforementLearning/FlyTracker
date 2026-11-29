@@ -1,0 +1,77 @@
+# Gate — a learned correction to the aim during the shot, on top of aimer v2, under version 7
+
+<!-- Every section above "Verdict" was written BEFORE any candidate was trained or measured. -->
+
+Written 2026-11-29 (UTC), before any model of this gate was trained.
+
+Why: the probe of #106 (commit b94f164). With aimer v2 aiming and the rule firing as usual, and the rule tracker turning from the step that fires until the shot ends, the three v2 models caught 549/600 in 4.233 s against 506/600 in 4.852 s for v2 alone (rule fly, version 7, seeds 20000-20199). The user proposed to put a network in that place ("쏠때만 다른 네트워크 사용해서, 놀라 도망가는 초파리를 잘맞추는 방법을 따로 운용하는 거 어때?").
+
+Numbers known when this was written:
+
+- The probe's numbers above, reproduced in this branch with `measure_shot.py` (zero correction): 0.920 / 4.182 s, 0.895 / 4.458 s, 0.930 / 4.060 s; pooled 0.915 / 4.233 s.
+- A calibration without training, on seeds 30000-30099 (not the gate's seeds): the correction is a uniform random pair in [-1, 1] times a scale, each step of a shot. Capture rate of the three v2 models: scale 0: 0.92, 0.93, 0.96; 0.01: 0.80, 0.83, 0.88; 0.02: 0.06, 0.07, 0.05; 0.05 and above: 0.00. The scale is in units of the environment's turn action (1 = the largest turn rate, 180 deg/s yaw and 120 deg/s pitch). Random corrections of 2% of the largest rate lose nearly every shot.
+- A smoke run of 1,500 steps checked that training runs and that the saved pair loads; nothing was measured on it beyond 5 episodes to see the loader work.
+
+## Question
+
+Does aimer v2 with a learned correction during the shot catch the fly faster than aimer v2 with the rule tracker alone during the shot?
+
+## Baselines
+
+Both frozen. Truth `docs/issues/feature/101-feature-sac-aim-fire-env7/gate/truth.csv`, sha256 `eb8cdd78c937e285a4a0f589e05c385a5a903a446334c3e8631ab49b7ce76c57`.
+
+- **v2 + shot-rule** (the gate's baseline): `gate/v2-shot-rule.csv`, sha256 `6605bfcfa0ff4bce8fc6ed4e2e1d6ade8f0e268cb3fea2469a1c5dc25831d7bf` (0.915 / 4.233 s), the seed-by-seed mean of `gate/models/v2-shot-rule-s{0,1,2}.csv`.
+- **Aimer v2** (reported): `docs/issues/feature/91-feature-fly-laser-startle-misfire-kinds/gate/accel-pen-rule.csv`, sha256 `1a7fbb9333bc644dcba973219a478cef387e0b8d242f707a42fbb4ae526ea567` (0.843 / 4.851 s).
+
+## Candidates
+
+Training seeds 0, 1, 2; the model of training seed k uses the v2 model of seed k as its base (sha256 9836be4f..., e2f33b51..., 804af38f..., as in #106's `output.txt`). Command: `--algo sac --steps 500000 --eval-every 25000 --eval-episodes 3 --device cpu --shot-base <v2 run of seed k> --shot-scale <S> --seed <k>`; everything else is the default of `scripts/train.py` (SAC of SB3 2.9.2 from scratch, networks 256,256, default reward, rule fly, version 7). The final model is used; no checkpoint is selected.
+
+| name | S | why this value |
+| --- | --- | --- |
+| `shot005` | 0.005 | below the scale at which random corrections cost captures |
+| `shot010` | 0.01 | random corrections cost 4 to 12 points of capture |
+| `shot020` | 0.02 | random corrections lose nearly every shot; the policy has to learn to keep still before it can gain |
+
+In a shot, while the fly is visible: turn = clip(rule tracker's turn + S x policy action, -1, 1). Outside a shot the policy's action is not used. The policy observes the environment's full observation.
+
+## Metric
+
+As in #103's gates: per evaluation seed `time` (10 s when not captured), `capture`, `misfires`, `grazes`, `wall_shots`, measured with #91's `measure_v7.py`; mean over the three models of a candidate; `mae` against the truth; paired bootstrap, 10,000 resamples, seed 42; deterministic policies. Each model is also measured with the beam reaction off and against the neural fly, reported only.
+
+## Data
+
+Evaluation seeds 20000-20199, N = 200, rule fly, version 7. Training evaluations use seeds from 10000.
+
+## Gate
+
+- A candidate passes when P(better than v2 + shot-rule) >= `0.90` on `time`.
+- Exclusions: P(misses fewer flies than v2 + shot-rule) < 0.10 on `capture` -> not adopted; any model with P(better than the pooled baseline) < 0.50 on `time` -> undecided; a missing seed or fewer than three final models is a failed run.
+- Three candidates are three looks. A pass at P below 0.95 is reported as "passes, three looks" and needs a repeat with new training seeds before anything is named. If more than one passes, the one with the highest P on `time` is the candidate.
+- Reported, not gated: each candidate against aimer v2.
+
+## Confirmation of the probe, declared now
+
+The probe compared v2 + shot-rule with v2 on seeds 20000-20199 without a gate document, so that comparison cannot gate. It is repeated once on seeds never used in this project's measurements, 40000-40199 (rule fly, version 7, the same three v2 models, `measure_v7.py` for v2 and `measure_shot.py` for the pair, mean over the three models, the same bootstrap): **v2 + shot-rule is confirmed as better than aimer v2 when P(better) >= 0.90 on `time` and P on `capture` is not below 0.10.** No training is involved; it is measured after this document is committed.
+
+## Readings, declared now
+
+- **The correction is used**: mean absolute policy action during shots, final model, deterministic, at least 0.10 (of the range 1) in at least two of three models. Below that the network learned to do nothing and the pair is the rule tracker.
+- Reported per run, no threshold: training episode length in the first and the last fifth of training, and the captures of the training evaluations by step.
+
+Conclusions, fixed now:
+
+| observed | conclusion |
+| --- | --- |
+| a candidate passes | a learned correction during the shot improves on the rule tracker; candidate for the next aimer, together with the confirmation above |
+| no candidate passes, some candidate is within the baseline (P between 0.10 and 0.90 on `time`) and the correction is not used | the network learned to leave the rule tracker alone; nothing gained |
+| no candidate passes and candidates are worse than the baseline (P < 0.10 on `time`) | learning the correction with SAC harms the shot, as fine-tuning did in #103 |
+| `shot020` is worse and `shot005` is not | the exploration noise of a large scale is what harms |
+
+The agent's expectation, written so it can be checked: no candidate passes; `shot005` ends within the baseline, `shot020` worse. The rule tracker already follows the fly with a feed-forward of its rate, and #103 found that SAC's critic does not rank actions that differ this little.
+
+Limits known now: one training setup (default SAC, default reward, 500,000 steps); the policy acts on every step and only about one step in six is inside a shot; the scale is a hard bound on what the correction can do.
+
+## Verdict
+
+(not measured yet)
