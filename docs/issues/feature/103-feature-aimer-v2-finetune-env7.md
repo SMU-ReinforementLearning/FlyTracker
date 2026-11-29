@@ -1,0 +1,263 @@
+# 103 조준기 v2를 환경 버전 7에서 fine-tuning하기
+
+## Document Relations
+- Issue: #103
+- Branch: `103-feature-aimer-v2-finetune-env7`
+- Umbrella: (none)
+- Status: in progress
+- Follows: #101 (both gates rejected; diagnosis in `docs/issues/feature/101-feature-sac-aim-fire-env7/diagnosis.md`)
+
+## Summary
+Aimer v2 (trained under environment version 6) is trained further under version 7, where the rule fly is startled by the beam, and the result is gated against v2. #101 trained the same recipe from scratch under version 7 and got a worse aimer; its diagnosis reads that as "training never experienced a capture". A model that already captures should experience captures from the first episode, so this run is both the next attempt at a better aimer and the test of that reading.
+
+## Goal
+- `scripts/train.py` can continue training from an existing model.
+- Three fine-tuned models (one per v2 model) measured under version 7 and gated against v2.
+- The diagnosis of #101 confirmed or contradicted by the training curves of these runs.
+
+## Scope
+1. `scripts/train.py --init-from <run folder or .zip>`: load the model (networks, optimizers, entropy coefficient), keep training in the new environment with an empty replay buffer, steps counted from 0. `config.json` records `algo.initFrom` (run name and model sha256, no path). README paragraph.
+2. Gate document written and committed before training: `v7-ft` against aimer v2 on `time`, rule fly, seeds 20000-20199, P >= 0.90, exclusions as in #101's Gate A.
+3. Training on vast.ai: 3 runs, SAC, 500,000 steps, `--control accel --fire rule --reward action_change=1.0`, run k starts from v2's model of training seed k and uses `--seed k`.
+4. Measuring: rule fly 200 episodes per model (gate), neural fly 60 episodes stimulus off and on (reported), beam reaction off (reported), training curves (episode length, reward).
+5. After the verdict and its review: README, viewer data, published runs, `published/issues/103.json`.
+
+## Out Of Scope
+- Learning the fire decision (joint or fire-only). It is decided after this result.
+- Changing the environment, the capture radius (1.25 mm) or the shot length (0.15 s).
+- The neural fly's reaction to the beam (teammate's area).
+- Tuning the fine-tuning length or other knobs on the gate's seeds.
+
+## Done Criteria
+- [ ] `--init-from` implemented; smoke run from a v2 model trains under version 7 and records `algo.initFrom`.
+- [ ] Gate document complete above "Verdict" and committed before any fine-tuned model is measured.
+- [ ] 3 runs trained; training curves kept.
+- [ ] Gate measured; verdict written and reported to the user.
+- [ ] README, viewer data, published runs and `published/issues/103.json` updated.
+- [ ] `uv run pytest -q` and the viewer build pass.
+- [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
+
+## Current State
+2026-11-28 15:38 UTC (11-29 00:38 KST) — RUNNING: vast.ai instance **63039799** (United Kingdom, EPYC 7K62, 48 effective cores, about $0.25/h, bills until destroyed) runs `runs/_ops103/remote_run_noise.sh` from the bundle of commit 25102f2 (setup: 59 tests passed, torch 2.15.0+cpu, sb3 2.9.2, gymnasium 1.4.0, numpy 2.4.6, env 7; source sha256 equal the gate's). 18 runs of `gate-noise.md`, each measures itself when its training ends; markers in `/root/ft/state/`, archives `/root/runs-g103n.tgz`, `measure.tgz`, `state-logs.tgz`. Helpers: `steps_noise.sh` (progress), `inst.sh` (instances), `fetch_noise.sh` (download, verify, copy gate CSVs to `gate-noise/`, destroy when all checks pass; derived by sed from `fetch_mean.sh`, untested), `rsh.sh`. No `boot_noise.sh` yet: derive from `boot_mean.sh` (six conditions, G=`gate-noise`, plus each candidate against its control in `gate-mean/`). Three other instances (63038214, 63038694, 63039809) were rented and destroyed within minutes because they hung while loading; `vastai show instances` must list only 63039799. Expected end: fine-tuning about 3 h, scratch about 6 h after start, then measurement. First check 15:41 UTC: 18 training processes, fine-tuning evaluations 3/3 at steps 0, 25,000, 50,000 (warm-up).
+
+Merge ordered while this run is in flight ("직전 실험과 분석 결과도 머지해놔"): the branch as it stands (options, gates 1-3 with verdicts, diagnosis, behaviour analysis, `gate-noise.md` without a verdict) goes to main by a PR that says `Refs #103`, not `Closes`, so the issue stays open. The `AGENTS.md` pointer and the registry row stay ("in progress"): the work is not finished. No viewer data, published runs or `published/issues/103.json` in that PR; they come with the final PR once `gate-noise.md` has its verdict. After the squash merge, continue on this same branch after `git merge origin/main` (same content, so no conflict), never a force push.
+
+Order that led here (about 15:10 UTC): user ordered an overnight run of both fixes and their combination ("둘 다 진행해봐. 둘 다 적용한 것도 ... 인스턴스 여러 개 빌려도 돼"). Plan: new option `--target-entropy` (noise side), `--reward capture=50` (reward side, option exists), both; each from scratch (1M steps) and from v2 (500k, warm-up 50k + critic-only 50k), mean critic target, 3 seeds = 18 runs; gate doc `gate-noise.md` written and committed before training. Read as approval of the option and gate commits and of renting; verdict commits still go through review.
+- Option `--target-entropy` done (smoke `runs/_ops103/smoke5.sh`, 288 tests passed). `gate-noise.md` written; next: bundle from the gate commit, rent, start `remote_run_noise.sh` (runs dir `runs/g103n`, archive `/root/runs-g103n.tgz`).
+
+2026-11-28 14:50 UTC (23:50 KST) — gate-mean MEASURED, verdict written in `gate-mean.md` and committed after the user's "직전 실험과 분석 결과도 머지해놔" (read as the full chain for this branch: commit, push, PR, squash merge of the gate-mean verdict and the behaviour analysis). Both gates reject (`mean-ft` 0.218 / 8.831 s, `mean-scratch` 0.578 / 6.635 s against v2 0.843 / 4.851 s, P 0.000); all three declared readings came out as "loses captures" / "prediction failed". Aimer v2 stays. Instance 62995570 destroyed after all checks passed (`vastai show instances`: none). Models and logs: `runs/g103m/`, `runs/_download103m/` (gitignored, this worktree only). Not done: `diagnosis.md` and #101's `hard-env-from-scratch.md` still describe the min target as the cause; update them after review (min undervalues, mean overvalues once the actor moves, neither keeps the captures; cause open). Post hoc helper: `runs/_ops103/boot_mean_posthoc.sh`.
+- 2026-11-28 15:00 UTC — user asked to analyse what the problem is. No training. New script `diagnosis/behaviour.py` (uncommitted): what the policies do after the collapse (time by beam-distance band, shots, reward by term, reward before/after a graze) and a counterfactual, v2's aim with the fire rule switched off, to see whether shooting pays under the reward as SAC sees it (discount 0.99). Helper `runs/_ops103/beh.sh`, outputs `runs/_diag103/behaviour/`.
+- Findings of `behaviour.py` (20-40 episodes from seed 20000, single runs, not yet written into `diagnosis.md`; v2 = `step_0000000.zip` of `mean-ft-sK`):
+  1. The start-state return SAC optimises is mostly the `lost` term (search before the fly is in view): v2 s0 sampled G0 -8.4 = lost -7.6, beam -1.4, time -0.8, action -0.2, capture +1.6. The capture bonus is 10 but arrives late and discounted.
+  2. v2's aim with the fire rule off (no shot, no startle, no capture): G0 -10.2 against -8.4 (s0), -9.4 against -9.05 (s1). Shooting pays 0.35-1.8 in G0, all of it the capture term. The critic errors measured earlier are 5-10.
+  3. Per-step reward in the 25 steps before a grazing shot and after it: no worse after (-0.043 against -0.035 for v2). A graze costs nothing in the shaping terms; its only cost is the capture that did not happen.
+  4. Models trained under version 7 capture only without their sampling noise: `mean-scratch` s1 final deterministic 0.70, sampled 0.05 (25 shots and 22.6 grazes per episode); s2 0.73 against 0.13; `mean-ft-c` s0 final sampled 0.20 (measured deterministic 0.53). v2: 0.925 deterministic, 0.85-0.90 sampled. Action std (before tanh) with the beam within 5 mm: v2 0.057, `mean-scratch` 0.105-0.120; elsewhere v2 0.44, `mean-scratch` 0.22.
+  5. After the collapse in fine-tuning the beam is far from the fly, not hovering next to it: `mean-ft` s0 at step 125,000 beam beyond 20 mm 69% of steps, 0.38 shots per episode; `mean-ft-c` s0 at 125,000 fly out of view 74% of steps.
+  Reading (mine, not a gate): under version 7 a shot that the noise spoils startles the fly, so training episodes hold almost no captures (episode length 483-488) although the same policy captures 0.7 without noise; with no captures in the data nothing pushes the noise down near the fly (v6 training did, to 0.057), and the capture term is small against the critic's error. For fine-tuning this explains why captures do not come back, not the first departure (finding 5), which is still open.
+
+Earlier, kept for the record: 2026-11-28 09:09 UTC (18:09 KST) — vast.ai instance **62995570** (Estonia, EPYC 7B13, 32 effective cores, about $0.14/h, bills until destroyed) runs `runs/_ops103/remote_run_mean.sh` from the bundle of commit 96b8477 (setup: 59 tests passed, torch 2.15.0+cpu, sb3 2.9.2, gymnasium 1.4.0, numpy 2.4.6, env 7; source sha256 equal the gate's). Nine runs of `gate-mean.md`; each measures itself when its training ends; markers and archives as in the gate-gamma run, except `runs/g103m/` and `/root/runs-g103m.tgz`. Helpers: `steps_mean.sh` (progress), `rsh.sh`, `poll.sh`. `fetch.sh` and `boot.sh` still name the gate-gamma conditions and paths (`runs-g103.tgz`, `runs/g103`, `g999-*`): adapt copies (`fetch_mean.sh`, `boot_mean.sh`) before use. First check at 09:11 UTC: all nine training, fine-tuning evaluations 3/3 at steps 0, 25,000, 50,000 (warm-up). The checkpoints that matter: 75,000 and 100,000 for `mean-ft` (updates begin at 50,000), 125,000 for `mean-ft-c`.
+- 09:27 UTC, step 75,000: `mean-ft` evaluations 0/3, 1/3, 1/3 (captures lost again); `mean-ft-c` 3/3 each (still critic-only). Do not stop the runs for this: it is a declared outcome.
+- Early value check (`runs/_ops103/ckpt.sh` copies checkpoints from the running instance into `runs/_early103m/`, `vc_early.sh` runs `value_check.py`, 30 episodes, outputs `runs/_diag103/value-mean/`): `mean-ft` s0 at 75,000: capture 0.100 (sampled), real G0 -11.91, critic q0 -5.14 — the critic now **over**estimates by about 7 (all-steps bias +11). `mean-ft-c` s0 at 75,000 (25,000 critic-only updates with the mean target): q0 -9.42 against G0 -8.72, calibrated, so the mean target does stop the downward drift online too. Reading (one run, early): with the min target the critic undervalues the capturing policy; with the mean target and a moving actor it overvalues what the actor moves to. Either way the actor follows a wrong critic. To check at `mean-ft-c` step 125,000 and on the other seeds.
+- 09:41 UTC: `mean-ft-c` evaluations at 125,000: 0/3, 0/3, 1/3 (3/3 through 100,000); `mean-ft` at 100,000 and 125,000: 0-1/3. Value check: `mean-ft-c` s2 at 100,000 q0 -8.56 against G0 -9.12 (calibrated); at 125,000 capture 0.033, G0 -14.15, q0 -3.97; s0 at 125,000 capture 0.033, G0 -14.84, q0 -6.25. So a calibrated critic at the moment the actor starts does not help: within 25,000 steps of actor updates the critic overvalues by 9-10 and the captures are gone. Speed: about 25,000 steps per 7 minutes for fine-tuning (ends about 11:10 UTC), scratch about 50,000 per 15 minutes (ends about 14:30 UTC).
+
+2026-11-28 — GATE `gate-mean.md` WRITTEN (option commit 13da1c2). Next: bundle from the gate commit, rent one vast.ai instance, train 9 runs (`mean-ft`, `mean-ft-c`, `mean-scratch` × seeds 0-2) with `runs/_ops103/remote_run_mean.sh`, read status and logs early.
+
+2026-11-28 — NEXT EXPERIMENT ORDERED: after the report of the diagnosis the user said "고친 fine-tuning 시도해봐". The agent reads it, as before, as approval of what the run needs: committing the diagnosis it rests on, a `--critic-target mean` option in `scripts/train.py`, a new gate (`gate-mean.md`) written before training, and renting one vast.ai instance (about 10 hours, about $1). Verdict commits go through the review; push, PR and merge are not granted.
+
+2026-11-28 — VALUE CHECK MEASURED AND COMMITTED: `diagnosis.md` in this issue's folder. The critic-only phase drove the critic about 5 too low for v2's own behaviour (the loaded critic had been calibrated); the actor then moved and the real discounted return fell. Why the critic drifts is open. Verdict commit: 109e011.
+
+2026-11-27: issue registered by `issue-start` after the user said "머지까지 하고 다음 실험 진행해" (#101 merged as PR #102, 437efe2). Earlier the same day: "v2를 fine-tuning 하는 거로 학습 진행해봐". The agent's proposal of 500,000 steps and 3 seeds was shown twice and not objected to; it is used.
+
+The agent reads "다음 실험 진행해" as approval of what the training needs: the seed commit, the `--init-from` commit, the gate commit and renting one vast.ai instance (about 5 hours, well under $1). Verdict and documentation commits go through the review gate again. Push, PR and merge are not granted for this branch.
+
+2026-11-27 20:15 UTC (2026-11-28 05:15 KST) — MEASURED, INSTANCE DESTROYED, VERDICT COMMITTED (the user, 2026-11-28: "commit하고 학습 없이 재는 방법부터 진행해"). Next, ordered in the same message: measure without training why the updates degrade a capturing policy (the critic's predicted value against the realised return, for v2's own actions and for actions near them). Both gates of `gate-gamma.md` are **reject**; aimer v2 stays (details in its `## Verdict`):
+- `g999-scratch` and `g999-ft`: capture 0.000, 10.000 s in every model (v2: 0.843, 4.851 s). `g99-ft` (control): 0.395, 7.754 s.
+- Declared reading: loses / loses -> open. The discount hypothesis is not supported (0.999 learned less than 0.99, not even tracking in two from-scratch runs), and the critic-only phase did not prevent the fall (evaluations 3/3 through step 100,000, down at 125,000 in all six fine-tuning runs).
+- Measured and new: fine-tuning lowered the training return itself (v2 with sampled actions -13 to -20 per episode; after the updates -33 to -45), so the updates lose a better-paying policy rather than find another. #101's reading "captures were never met" does not hold: these runs met captures and left them.
+- Committed after the user's approval: the verdict in `gate-gamma.md`, `gate/` (3 pooled and 9 per-model CSVs), correction notes in #101's `diagnosis.md` and `hard-env-from-scratch.md`, this doc. Push, PR and merge are not granted.
+- Checked on 2026-11-28 from the TensorBoard logs (`runs/_ops103/curves2.sh`): in `g99-ft` the entropy coefficient did not rise (0.007 -> 0.003-0.006 over training) and critic loss stayed 0.1-0.8, so a growth of exploration noise is not indicated (indirect; the action standard deviation is not measured). In `g999-ft` the entropy coefficient rose to 0.02-0.05 and critic loss to 3-17; in `g999-scratch` s0 and s2 critic loss rose to 2-5.
+- Fetched and verified (sha256, 9 `model.zip`, 36 outputs, gate hashes): models in `runs/g103/`, archives and outputs in `runs/_download103/` (`measure/out/`, `sl/` logs and state, `pilot/` for attempt 1 and the pilot); gitignored — do not remove this worktree. Instance 62869761 destroyed at about 20:12 UTC (`vastai show instances`: none); about 5.6 h at about $0.11/h.
+- Not done, after the review: README, viewer data (history, lineage, a row for `algo.initFrom` and `algo.gamma`), published runs, `published/issues/103.json`, pointer removal, PR.
+- Next step is the user's decision. The agent's view: stop trying to train the aim under version 7 with this reward by more of the same; either keep v2 and return to the fire decision on top of v2 (fire-only on a fixed aim), or first measure why policy improvement degrades a capturing policy (for example the critic's error near the fly) before another training run.
+
+The paragraph below describes the launch of this run.
+
+Launched 2026-11-27 14:41 UTC (23:41 KST): vast.ai instance **62869761** (Nebraska, 48 cores, about $0.11/h, bills until destroyed) runs `runs/_ops103/remote_run.sh` from the bundle of commit 26f16c1 (setup: 59 tests passed, torch 2.15.0+cpu, sb3 2.9.2, gymnasium 1.4.0, numpy 2.4.6, env 7). It trains the 9 runs of `gate-gamma.md`; each run measures itself when its training ends (rule fly 200 episodes, beam reaction off 200, neural fly 60 stimulus off and on); at the end it writes `gate/<cond>.csv`, per-model files and packs `/root/runs-g103.tgz`, `/root/measure.tgz`, `/root/state-logs.tgz`, `/root/manifest.sha256`. Markers in `/root/ft/state/`: `TRAINING_STARTED`, `<cond>-s<k>.TRAINED`, `.DONE` or `.FAILED` per run, `PARTIAL` if any run failed, `RESULTS_READY`. Expected: fine-tuning runs about 5 hours, from-scratch runs about 9-10 hours. The user went to sleep ("난 잔다?"); the agent watches to the end, fetches, computes the bootstraps and writes the verdict uncommitted. Helpers (`runs/_ops103/`, gitignored): `steps.sh` (evaluation captures by step for every run), `poll.sh [pattern]`, `early.sh`, `rsh.sh`. `fetch.sh` (verifies sha256, 9 models, 36 outputs, gate hashes; copies the gate CSVs into `gate/`; destroys the instance) and `boot.sh` (all bootstraps of `gate-gamma.md`) are adapted for this gate and untested. Order when `RESULTS_READY`: `fetch.sh`, `boot.sh`, then the training curves with #101's `diagnosis/curves.py` for the declared reading. Do not stop these runs early because a condition loses captures: that is one of the outcomes the gate declares; stop only for a crash.
+
+2026-11-27, after the report: the user ordered the recommended next experiment ("권장안대로 다음 실험 진행해"): train with discount 0.999, from scratch and as fine-tuning of v2, under a new gate. The agent reads this as approval of what that needs (the option commit, the new gate commit, renting one instance for about 9 hours, about $1), as before; verdict commits go through the review. Plan: (1) `scripts/train.py`: `--gamma` and `--init-critic-steps K` (after the warm-up, K steps in which only the critic is updated, so the loaded actor is not moved by a critic that still holds the values of another environment or discount), with `--init-warmup`; (2) `gate-gamma.md` before training; the old `gate.md` gets a closing note (candidate stopped, no verdict); (3) 9 runs on vast.ai: `g999-scratch` (1,000,000 steps), `g999-ft` and the control `g99-ft` (500,000 steps, warm-up 50,000, critic-only 50,000); (4) measure, verdict for review. The control separates the two readings of the pilot: a critic that did not fit the new environment (then `g99-ft` keeps capturing) or the discount (then only `g999-ft` does). The presentation document and #101's diagnosis are corrected after this result, in this branch.
+
+2026-11-27 14:00 UTC — PILOT DONE, NO GATE RUN EXISTS, DECISION NEEDED FROM THE USER. `--init-warmup N` is implemented (uncommitted in `scripts/train.py`; a subclass overrides `_sample_action` so the loaded policy acts during `learning_starts`; the first version, an instance attribute, broke `model.save` with a pickle error). Pilot on the instance (protocol check on training behaviour, not on the gate's seeds): warm-up 10,000 and 50,000 steps, three source models each, 90,000 steps. Result: during the warm-up the evaluations stay 3/3 and training episodes are captures (episode length about 260-320, as v2 with sampled actions); once updates start the evaluation falls to 0/3-1/3 within 10,000-20,000 steps in all six runs (w10000: 3/3 at 10k, 0-1/3 at 20k, 0/3 at 30k; w50000: 3/3 through 50k, 0-1/3 at 60k). The entropy coefficient stays near 0.005 and critic loss is ordinary, so it is not a noise blow-up and not the empty buffer alone. Reading (the agent's hypothesis, NOT measured): with the discount 0.99 (a horizon of about 2 s) and a capture reward of 10, triggering the rule's shot is a bad bet under version 7 — about 12% of shots capture, the rest startle the fly and cost the "lost" or beam-distance penalty for about a second — so policy improvement moves the beam to just outside the trigger radius. That would also explain `v7-rule` (more time in view, half as many shots per visible second, trigger at the edge of the radius) and the fire conditions that stop firing. Against it stands only the undiscounted return: v2 under version 7 earns about -12 per episode, the hovering policies about -24 to -29 (`runs/_ops103/returns.sh`), so capture is better over a whole episode but not within a 2 s horizon. This changes #101's diagnosis from "captures were never met" to possibly "captures do not pay under this discount and reward"; the buffer-prefilled runs met captures and still left them. Candidates for the next step, the user's decision: (a) train with a longer horizon (discount 0.999 covers the 10 s episode) and/or a larger capture reward, from scratch and as fine-tuning, with its own gate; (b) lower the cost of a miss in training only (curriculum on `evade_laser`); (c) stop here and document. Pilot and attempt-1 outputs (TensorBoard logs, evaluation episodes, logs; no checkpoints): `runs/_download103/pilot/` (gitignored), sha256 verified. Instance 62861119 DESTROYED at about 14:05 UTC (`vastai show instances`: none); it ran about 40 minutes, a few cents. Uncommitted in this worktree: `--init-warmup` in `scripts/train.py` and this document. Commits so far: 3a08147 (seed), 722ebf8 (`--init-from`), 4c894a1 (gate). The gate's candidate as written (plain `--init-from`, 500,000 steps) was started and stopped; the gate has no verdict and needs an amendment or a replacement before any further run.
+
+ATTEMPT 1 STOPPED by the agent at 2026-11-27 13:45 UTC, about 28,000 steps in: the warm start was lost at once. Training episode length was 470-500 of 500 from the first 2,000 steps on in all three runs (the loaded v2 with sampled actions captures 74% under version 7), and the 25,000-step evaluations captured 0/3 each (step 0: 3/3). Reading: SAC began updating after 100 random-action steps on a nearly empty buffer, the critic was refitted to that data and the actor followed. No gate seed was measured. Its logs, state and runs are kept on the instance in `/root/attempt1/` (fetch them with the rest). The instance (62861119) is kept and reused. Fix under way: `--init-warmup N` (the loaded policy acts for N steps without any update, filling the buffer), a local smoke run, an amendment to the gate written before the new runs are trained, then attempt 2. The paragraph below describes attempt 1's launch.
+
+Attempt 1 ran from 2026-11-27 13:30 UTC (22:30 KST): vast.ai instance **62861119** (Norway, 32 cores, about $0.09/h, bills until destroyed) runs `remote_run.sh` from the bundle of commit 4c894a1: setup (59 tests passed, torch 2.15.0+cpu, sb3 2.9.2, gymnasium 1.4.0, numpy 2.4.6, env 7; the three source models' sha256 equal the gate's), then the 3 fine-tuning runs, then by itself the measurements (rule fly 200 episodes, beam reaction off 200, neural fly 60 stimulus off and on), then packing. Step-0 evaluations are the loaded v2 models (3/3 captures each). Markers in `/root/ft/state/`: `TRAINING_STARTED`, `TRAINING_ENDED`, `RULE_READY` (gate files in `/root/ft/gate/`), `RESULTS_READY` or `FAILED`. Archives when done: `/root/runs-g103.tgz`, `/root/measure.tgz`, `/root/state-logs.tgz`, `/root/manifest.sha256`. Local helpers in `runs/_ops103/` (gitignored): `steps.sh` (progress), `poll.sh [pattern]` (foreground, about 9 minutes), `rsh.sh '<cmd>'`, `ssh_target.txt`, `instance_id.txt`. Written, untested: `fetch.sh` (downloads and verifies the three archives, checks 3 `model.zip` and 12 outputs, copies the gate CSVs into `gate/`, then destroys the instance) and `boot.sh` (all bootstraps of the gate). Order when `RESULTS_READY`: `fetch.sh`, `boot.sh`, training curves with #101's `diagnosis/curves.py`. After that: verdict into `gate.md` (uncommitted, for the user's review).
+
+Where things are:
+- v2 models: `C:\Users\neighbor\Documents\Code\Github\FlyTracker-88\runs\g88\accel-pen-rule-s{0,1,2}\2026-11-25_*` (gitignored; do not remove that worktree).
+- #101's models, measurement outputs and vast.ai helper scripts: `C:\Users\neighbor\Documents\Code\Github\FlyTracker-101\runs\` (`g101/`, `_download101/`, `_diag101/`, `_ops101/`), gitignored; do not remove that worktree. Helper scripts for this issue are adapted from `_ops101/` into this worktree's `runs/_ops103/`.
+- v2's gate file (baseline): `docs/issues/feature/91-feature-fly-laser-startle-misfire-kinds/gate/accel-pen-rule.csv`, sha256 1a7fbb9333bc644dcba973219a478cef387e0b8d242f707a42fbb4ae526ea567.
+- Traps: sessions bound to another worktree work here by absolute path and script files; the harness kills idle background shells when memory is low, so poll in the foreground; vast.ai needs the onstart command that fixes owner and modes of `/root/.ssh` (see #101's doc).
+
+## Work Log
+<!-- one `### <commit title>` per commit, written BEFORE the commit and staged with it -->
+
+### chore: 조준기 v2를 환경 버전 7에서 fine-tuning하기 (#103)
+> why: issue registered, branch and worktree created, this document seeded
+#### Scope
+This document, the registry row in `docs/issues/README.md`, the pointer line in `AGENTS.md`.
+#### Changes
+- Summary, goal, scope, out of scope and done criteria written from #101's diagnosis and the user's order.
+#### Verification
+- `issue-start` summary: issue #103 (Feature, labels enhancement and training, Priority High, assigned), branch from `origin/main` @ 437efe2 (the squash merge of #101).
+#### Notes
+- No code in this commit.
+
+### feat: 학습을 기존 모델에서 이어 가는 옵션 넣기 (#103)
+> why: Scope 1 — fine-tuning needs `train.py` to start from an existing model
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--init-from <run folder or .zip>`: `ALGO.load(model, env=new env)` then `set_random_seed(--seed)`; `learn()` counts steps from 0 with an empty replay buffer. `algo.initFrom = {run, modelSha256}` in `config.json` (run name only, no path).
+- README: one paragraph and an example under the training options.
+#### Verification
+- Smoke (`runs/_ops103/smoke.sh`, 3,000 steps from v2 s0 under version 7, not a result): step-0 evaluation captures 3/3 (the loaded v2), training runs to the end, `config.json` has `envVersion` 7 and `initFrom` with the model's sha256 (9836be4f…), no local path in it. A model with another action shape (policy fire from a rule-fire model) stops with SB3's `ValueError: Observation spaces do not match`.
+- `pytest -q`: 288 passed (287 in the full run plus `tests/test_viewer_attitude.py` rerun after `npm ci`; it had failed only because the fresh worktree had no `viewer/node_modules`). No test trains from a model; the smoke run is the check.
+#### Notes
+- SAC's first `learning_starts` (100) steps use random actions as in any run, and the first updates sample a nearly empty buffer. In the smoke run the 3-episode evaluation went from 3/3 to 2/3 after 1,500 steps; whether fine-tuning dips early is to be read from the real runs' curves, not from this.
+- No viewer row for `algo.initFrom` yet (follow-up candidate, with the results).
+
+### docs: fine-tuning한 조준기를 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the comparison rules have to exist before anything of this issue is trained or measured
+#### Scope
+`docs/issues/feature/103-feature-aimer-v2-finetune-env7/gate.md`, this doc.
+#### Changes
+- Gate: `v7-ft` (three v2 models trained 500,000 more steps under version 7) against aimer v2 on `time`, P >= 0.90, capture and per-model exclusions as in #101's Gate A. Baseline and truth files are the frozen ones of #91 and #101 (sha256 in the gate). Source models listed with sha256.
+- The reading for #101's diagnosis is declared before training (what the training curves should show, and what each outcome would mean).
+#### Verification
+- sha256 of the three v2 `model.zip` files taken from `FlyTracker-88/runs/g88/`; s0's equals the value the smoke run recorded in `algo.initFrom`.
+#### Notes
+- Threshold and exclusions were approved by the user for #101's Gate A; candidate, length and seeds are the agent's proposal, ordered by the user on 2026-11-27.
+
+### feat: 이어 학습할 때 buffer를 먼저 채우고 critic부터 맞추는 옵션과 할인율 옵션 넣기 (#103)
+> why: plain `--init-from` lost the loaded policy within 2,000 steps (attempt 1), and a buffer warm-up alone lost it once updates began (pilot); the next experiment changes the discount
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--init-warmup N`: a subclass of the algorithm overrides `_sample_action`, so the loaded policy acts during `learning_starts = N`; no update happens in that time.
+- `--init-critic-steps K` (SAC): for K steps after the warm-up, `train()` swaps the actor's and the entropy coefficient's optimizers for one that does not step, only for the duration of the call, so saved models always hold the real optimizers.
+- `--gamma`: passed to a new model or set on a loaded one. `config.json`: `algo.gamma`, `algo.initFrom.warmupSteps`, `criticOnlySteps`.
+- README: what the three options do and why.
+#### Verification
+- Smoke (`runs/_ops103/smoke3.sh`, not a result): from v2 s0 with warm-up 600, critic-only 800, discount 0.999. Hashes of the parameters at the checkpoints: actor and critic equal the source at steps 0 and 400; at 800 and 1200 the critic differs and the actor and `log_ent_coef` are unchanged; from 1600 on all three change. Checkpoints load with plain `SAC.load`, optimizer class Adam, `gamma` 0.999. A from-scratch run with `--gamma 0.999` records and uses it.
+- Evidence for the need: attempt 1 and the pilot, in Current State.
+- `pytest -q`: 288 passed.
+#### Notes
+- The first version of the warm-up set a function on the model instance and failed at `model.save` (cannot pickle); the subclass replaced it.
+- No test trains from a model; the smoke script is the check.
+
+### docs: 할인율 0.999로 학습한 조준기를 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the first gate's candidate was stopped unmeasured; the next experiment needs its rules before training
+#### Scope
+`gate-gamma.md` (new), `gate.md` (closing note under Verdict), this doc.
+#### Changes
+- `gate-gamma.md`: `g999-scratch` (gate S) and `g999-ft` (gate F) against aimer v2 on `time`; `g99-ft` as the control; fine-tuning protocol (warm-up 50,000, critic-only 50,000) fixed without tuning; the reading of the four outcomes of the two fine-tuning conditions declared before training; selection rule if both gates pass.
+- `gate.md`: no verdict; what happened to its candidate and to the pilot; pointer to the replacement.
+#### Verification
+- Baseline and truth sha256 copied from #101's gate; source model sha256 from the first gate.
+#### Notes
+- What was known about the candidates when the gate was written is stated in it: the pilot (discount 0.99, no critic-only phase) and a 2,400-step smoke run.
+
+### docs: 할인율 0.999 학습과 fine-tuning의 측정값과 판정 적기 (#103)
+> why: the nine runs of `gate-gamma.md` are measured; committed after the user's review ("commit하고 …", 2026-11-28)
+#### Scope
+`gate-gamma.md` (`## Verdict`), `gate/*.csv`, `gate/models/*.csv`, correction notes in `docs/issues/feature/101-feature-sac-aim-fire-env7/diagnosis.md` and `hard-env-from-scratch.md`, this doc.
+#### Changes
+- Verdict: gates S and F reject; control reported; training curves; the declared reading (loses / loses, open); what the result does and does not show.
+- #101's two documents: a dated note that the reading "no captures during training, so no precision" is contradicted by this issue's runs.
+#### Verification
+- `boot.sh`: every gated P(better) 0.000; `fetch.sh`: sha256 of three archives OK, 9 models, 36 outputs, the 12 gate CSVs equal the hashes taken on the instance; instance destroyed.
+- Training curves from the fetched TensorBoard logs with #101's `diagnosis/curves.py`.
+#### Notes
+- Attempt 1 (plain `--init-from`) was the agent's design error: the risk of updating on an empty buffer was noted in the work log and the run was started anyway. It cost about 15 minutes; the user had asked for logs to be read before waiting, which is how it was caught.
+
+### docs: critic이 본 가치와 실제 보상을 견줘 fine-tuning이 포획을 잃은 원인 재기 (#103)
+> why: the user ordered the measurement without training ("commit하고 학습 없이 재는 방법부터 진행해", 2026-11-28). Committed when the user ordered the experiment that rests on it ("고친 fine-tuning 시도해봐").
+#### Scope
+`docs/issues/feature/103-feature-aimer-v2-finetune-env7/diagnosis.md`, `diagnosis/value_check.py`, `diagnosis/value_pairs.py`, `diagnosis/critic_refit.py`, this doc.
+#### Changes
+- `value_check.py`: rolls a checkpoint out in its training environment with sampled actions and compares the critic's value with the realised discounted return; `value_pairs.py`: paired bootstrap of the start return between two checkpoints.
+- `diagnosis.md`: the loaded critic was calibrated under version 7 (q0 - G0 within 0.6); critic-only training moved it about 5 too low for v2's own behaviour; the real discounted return fell 2.0 to 4.6 once the actor was updated (P(higher) 0.000 in each run); by step 500,000 the discounted return is within 0.5 to 1.3 of v2 while the captures are not back.
+#### Verification
+- `runs/_ops103/vc.sh g99-ft-s{0,1,2} 30 50000 75000 100000 125000` and `... 500000`; outputs in `runs/_diag103/value/` (gitignored). Rollouts at 50,000, 75,000 and 100,000 are identical (same capture and return), which confirms the actor was frozen there.
+- Follow-up ordered by the user ("진행해봐"): `diagnosis/critic_refit.py` (`runs/_ops103/refit.sh collect|fit`), 50,000 transitions of each v2 model, 30,000 critic updates. Min target: q0 falls 2.5 to 3.4 in all three; mean target: within 0.7 of the real return; own target (s0 only): -9.62 against -9.52. Buffers and outputs in `runs/_diag103/refit/` (gitignored).
+#### Notes
+- The drift is caused by the clipped double-Q target (measured). Where the two critics disagree is not measured, and no training run with a mean target exists.
+- The Korean presentation document (`hard-env-from-scratch.md`) still says the cause is unknown; update it with this result after the review.
+
+### feat: SAC가 다음 상태의 값을 두 critic의 평균으로 잡는 옵션 넣기 (#103)
+> why: `diagnosis.md` — the min of two target critics drives the value of a capturing policy down under version 7; the next experiment trains with the mean
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--critic-target min|mean` (SAC only, default `min`). With `mean`, a subclass swaps `critic_target` during `train()` for a module that returns the mean of the two target critics twice, so SB3's `min` over them is the mean; the real target network is put back after each call (polyak updates act on its parameters, saved models hold the plain network). Works from scratch and with `--init-from`. `config.json`: `algo.criticTarget` when not `min`.
+- README: one paragraph.
+#### Verification
+- Smoke (`runs/_ops103/smoke4.sh`, not a result): fine-tuning from v2 s0 with warm-up 600 and `mean`: actor, critic and target equal the source through step 400 and change from 800 on (target network is updated); checkpoints load with plain `SAC`, `critic_target` is `ContinuousCritic`; from scratch, `mean` and `min` with the same seed give different critics; `criticTarget` recorded.
+- `pytest -q`: 288 passed.
+#### Notes
+- The actor's loss still uses the smaller of the two critics at the sampled action (SB3 as it is); only the bootstrap target changes, which is what `critic_refit.py` measured.
+
+### docs: critic 값을 평균으로 잡은 학습을 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the corrected fine-tuning needs its rules before training
+#### Scope
+`gate-mean.md` (new), this doc.
+#### Changes
+- `mean-ft` (gate M: v2 continued under version 7, warm-up 50,000, no critic-only phase, mean target), `mean-scratch` (gate S: from scratch, mean target), `mean-ft-c` (reported: as `mean-ft` plus 50,000 critic-only steps). Baseline, metric, threshold and exclusions as in `gate-gamma.md`. The reading for the diagnosis is declared before training.
+#### Verification
+- Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
+#### Notes
+- `mean-scratch` was added by the agent: it costs nothing extra on the same instance and tests whether the same pessimism explains #101's `v7-rule`. It doubles the wall time (about 10 hours instead of 5); the fine-tuning results can be read at about 5 hours.
+
+### docs: critic 값을 평균으로 잡은 학습의 판정과 그 뒤의 행동 분석 적기 (#103)
+> why: gate-mean was measured; the user asked what the problem is and then to merge both ("직전 실험과 분석 결과도 머지해놔")
+#### Scope
+`gate-mean.md` (Verdict), `gate-mean/` (gate CSVs), `diagnosis.md` (Follow-up 2), `diagnosis/behaviour.py` (new), this doc.
+#### Changes
+- Verdict: Gate M (`mean-ft` 0.218 / 8.831 s) and Gate S (`mean-scratch` 0.578 / 6.635 s) reject against v2 (0.843 / 4.851 s), P 0.000; all declared readings fail. Aimer v2 stays.
+- `behaviour.py`: time by beam-distance band, shots, grazes, action std near the fly, return by reward term, reward around a graze, and `--no-fire` (same aim, fire rule off).
+- `diagnosis.md`: the min target is withdrawn as the explanation; four measured points (noise removes captures of version-7 models, capture is +1.6 of G0, a graze costs nothing in shaping, after the collapse the beam is far away).
+#### Verification
+- Instance run: 9 models, 36 measurement outputs, archive sha256 and gate hashes matched (`runs/_ops103/fetch_mean.sh`); instance 62995570 destroyed, `vastai show instances` empty.
+- Bootstraps `runs/_ops103/boot_mean.sh`, post hoc `boot_mean_posthoc.sh`; curves `curves_mean.sh`; behaviour `beh.sh` (outputs `runs/_diag103/behaviour/`).
+#### Notes
+- The behaviour numbers are single runs of 20-40 episodes, not gated. The first departure in fine-tuning is unexplained.
+- `mean-scratch` against `v7-rule` (P 1.000 on time) was not declared and resamples episodes, not training seeds.
+
+### feat: SAC의 entropy 목표를 정하는 옵션 넣기 (#103)
+> why: `diagnosis.md` Follow-up 2 point 1 — the next experiment trains with less action noise
+#### Scope
+`scripts/train.py`, `README.md`, this doc.
+#### Changes
+- `--target-entropy <float>` (SAC only). From scratch it is passed to SAC; with `--init-from` it replaces the loaded model's target. `config.json`: `algo.targetEntropy` when given.
+- README: one paragraph.
+#### Verification
+- Smoke (`runs/_ops103/smoke5.sh`, not a result): fine-tuning from v2 s0 with `--target-entropy -4 --reward action_change=1.0 capture=50`, warm-up and critic-only phase: saved model has `target_entropy` -4.0 and the entropy coefficient fell from 0.00748 to 0.00517 once the actor was updated; from scratch with -4 the saved target is -4.0, without the option -2.0; `targetEntropy` and `capture` 50 recorded in `config.json`.
+- `pytest -q`: 288 passed.
+
+### docs: noise를 줄이거나 포획 보상을 키운 학습을 v2와 견줄 판정 기준을 학습 전에 적기 (#103)
+> why: the overnight run ordered by the user needs its rules before training
+#### Scope
+`gate-noise.md` (new), this doc.
+#### Changes
+- Six candidates, each a gate against v2 on `time`: `ent-`, `cap-`, `entcap-` × `scratch` (1M steps), `ft` (500k from v2, warm-up 50k, critic-only 50k); entropy target -4, capture reward 50, mean critic target. Controls are `mean-scratch` and `mean-ft-c` of `gate-mean.md`. Readings for the diagnosis declared (last-fifth training episode length below 400 in two of three runs).
+#### Verification
+- Baseline, truth and source-model sha256 copied from `gate-gamma.md`.
+#### Notes
+- Entropy target and capture reward are one value each, from arithmetic in the gate doc, not tuned. Six looks: a pass below P 0.99 is flagged for a repeat before naming aimer v3.
+
+## Management Notes
+### Follow-up Candidates
+- Fire learning on the best aimer after this gate (fire-only on a fixed aim, or one network continued from the aim with a rule-like fire start).
+- A viewer row for `algo.initFrom` on the aimer card.
+### References
+- `docs/issues/feature/101-feature-sac-aim-fire-env7/diagnosis.md`, `hard-env-from-scratch.md`, `gate.md`.
