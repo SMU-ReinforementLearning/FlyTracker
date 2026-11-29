@@ -80,4 +80,99 @@ Not a gate.
 
 ## Verdict
 
-Not measured yet.
+Measured 2026-11-29 (UTC) on a rented instance (Ryzen 9 9950X, commit `6ac59b8`, nine runs in parallel, 500,000 steps each). All nine runs finished; 9 models, 36 measurement outputs, hashes checked after download. Pooled files in `gate-lr/`, per-model files in `gate-lr/models/`.
+
+**All three gates: reject.** P(better than v2) on `time` is 0.000 for every candidate and every single model, and 0.000 on `capture`. Aimer v2 stays.
+
+| candidate | capture | time (s) | P(better than v2), time | P, capture | vs `mean-ft-c`: time | vs `mean-ft-c`: capture |
+| --- | --- | --- | --- | --- | --- | --- |
+| aimer v2 | 0.843 | 4.851 | | | | |
+| `mean-ft-c` (control, 3e-4) | 0.407 | 7.757 | | | | |
+| `lr10-ft` (3e-5) | 0.543 | 7.099 | 0.000 | 0.000 | −0.658, P 1.000 | +0.137, P 1.000 |
+| `lr30-ft` (1e-5) | 0.273 | 8.600 | 0.000 | 0.000 | +0.843, P 0.000 | −0.133, P 0.000 |
+| `lr300-ft` (1e-6) | 0.472 | 7.367 | 0.000 | 0.000 | −0.389, P 0.996 | +0.065, P 0.997 |
+
+95% CI of the `time` difference against v2: `lr10-ft` [+1.96, +2.53], `lr30-ft` [+3.46, +4.04], `lr300-ft` [+2.25, +2.78]. Exclusions: the capture exclusion fires for all three (P 0.000); moot, since `time` fails.
+
+Per model (rule fly, 200 seeds; capture / time; every model P 0.000 against pooled v2 on `time`):
+
+| candidate | seed 0 | seed 1 | seed 2 |
+| --- | --- | --- | --- |
+| `lr10-ft` | 0.600 / 6.914 | 0.705 / 6.117 | 0.325 / 8.266 |
+| `lr30-ft` | 0.205 / 8.885 | 0.080 / 9.508 | 0.535 / 7.407 |
+| `lr300-ft` | 0.760 / 5.491 | 0.135 / 9.348 | 0.520 / 7.263 |
+
+Other columns against v2 (pooled; Δ, P better): `lr10-ft` misfires −0.08 (0.600), grazes −0.22 (0.773), wall_shots +0.14 (0.000); `lr30-ft` misfires −0.48 (0.940), grazes −0.94 (1.000), wall_shots +0.44 (0.000); `lr300-ft` misfires +1.29 (0.000), grazes +0.86 (0.002), wall_shots +0.39 (0.000).
+
+### Declared readings
+
+Training-evaluation captures of 3, by step (all 3 through 100,000):
+
+| run | 125k | 150k | 175k | 200k | 225k | 250k | 275k | 300k | 325k | 350k | 375k | 400k | 425k | 450k | 475k | 500k |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lr10-ft` s0 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 3 | 2 | 2 | 3 | 1 | 3 |
+| `lr10-ft` s1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 3 | 2 | 2 | 3 | 2 |
+| `lr10-ft` s2 | 1 | 3 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 1 | 2 | 3 | 3 | 3 | 3 | 1 |
+| `lr30-ft` s0 | 1 | 1 | 2 | 3 | 3 | 3 | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `lr30-ft` s1 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 0 |
+| `lr30-ft` s2 | 3 | 2 | 3 | 3 | 3 | 2 | 3 | 3 | 2 | 2 | 1 | 2 | 3 | 3 | 3 | 3 |
+| `lr300-ft` s0 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 1 | 0 | 2 | 2 | 3 | 3 | 3 |
+| `lr300-ft` s1 | 1 | 2 | 1 | 1 | 2 | 0 | 1 | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 1 | 2 |
+| `lr300-ft` s2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 |
+
+Training episode length (mean of each fifth of training; 500 = no capture):
+
+| run | 1st | 2nd | 3rd | 4th | 5th |
+| --- | --- | --- | --- | --- | --- |
+| `lr10-ft` s0 / s1 / s2 | 269 / 352 / 296 | 415 / 462 / 421 | 499 / 500 / 480 | 500 / 500 / 496 | 487 / 493 / 440 |
+| `lr30-ft` s0 / s1 / s2 | 269 / 352 / 296 | 399 / 460 / 394 | 347 / 491 / 406 | 413 / 496 / 406 | 500 / 500 / 413 |
+| `lr300-ft` s0 / s1 / s2 | 269 / 352 / 296 | 330 / 395 / 351 | 324 / 465 / 377 | 368 / 491 / 379 | 379 / 498 / 417 |
+
+| reading | `lr10-ft` | `lr30-ft` | `lr300-ft` |
+| --- | --- | --- | --- |
+| survives the first actor updates (125k: ≥2 of 3 in ≥2 runs) | no (2, 0, 1) | no (1, 0, 3) | **yes** (2, 1, 3) |
+| final evaluation ≥2 of 3 in ≥2 runs | yes (3, 2, 1) | no (0, 0, 3) | yes (3, 2, 3) |
+| last-fifth episode length < 400 in ≥2 runs | no (487, 493, 440) | no (500, 500, 413) | no (379, 498, 417) |
+| keeps capturing | no | no | no |
+
+- **Supported: not met.** Neither `lr10-ft` nor `lr30-ft` survives the first actor updates, and no condition keeps capturing.
+- **Not supported: not met either.** That reading needed `lr30-ft` and `lr300-ft` both to fail at 125,000; `lr300-ft` does not fail.
+- The declared rules therefore leave the hypothesis **undecided**. The "a slower actor delays the loss" case as written (only `lr300-ft` keeps capturing) is also not met, because `lr300-ft` does not keep capturing by the episode-length rule.
+
+### What the runs show beyond the declared rules (post hoc, not a verdict)
+
+- The early loss does depend on the actor learning rate. At 125,000 the 21 earlier fine-tuning runs all had 0 of 3; here the sums over three seeds are 3 (`lr10-ft`), 4 (`lr30-ft`), 6 (`lr300-ft`) of 9, and `lr300-ft` s2 holds 3 of 3 for 275,000 steps after the actor starts.
+- The final result is not ordered by learning rate: `lr10-ft` 0.543, `lr300-ft` 0.472, control 0.407, `lr30-ft` 0.273. `lr10-ft` lost capture in all three runs (0 of 3 from about 250,000 to 325,000) and then got part of it back after 350,000; `lr30-ft` s0 held 3 of 3 from 200,000 to 300,000 and then lost it; `lr300-ft` degraded slowly in every run (episode length rising in each fifth).
+- Spread between seeds within one condition (0.080 to 0.535, 0.135 to 0.760) is as large as the spread between conditions. With three seeds, the differences against `mean-ft-c` (P 1.000, 0.000, 0.996) rank these nine models; they do not establish an effect of the learning rate on the final result.
+- The estimate in "Candidates" that at 1/300 the actor would need most of the run to move 0.13 near the fly was wrong. `departure.py` (reference = step 100,000, 20 reference episodes, 10 episodes per checkpoint):
+
+| run | near-fly action change at 125k | at 500k | std near at 100k → 500k | capture (10 ep) 125k / 500k | critic's promised gain near, 125k |
+| --- | --- | --- | --- | --- | --- |
+| `lr10-ft` s0 | 0.154 | 0.092 | 0.054 → 0.091 | 0.1 / 0.6 | +0.017 |
+| `lr10-ft` s1 | 0.618 | 0.112 | 0.121 → 0.113 | 0.0 / 0.6 | +0.193 |
+| `lr10-ft` s2 | 0.158 | 0.093 | 0.063 → 0.123 | 0.2 / 0.2 | +0.011 |
+| `lr30-ft` s0 | 0.080 | 0.187 | 0.054 → 0.184 | 0.5 / 0.2 | +0.009 |
+| `lr30-ft` s1 | 0.302 | 0.179 | 0.121 → 0.177 | 0.0 / 0.0 | +0.063 |
+| `lr30-ft` s2 | 0.102 | 0.118 | 0.063 → 0.098 | 0.3 / 0.4 | +0.014 |
+| `lr300-ft` s0 | 0.079 | 0.073 | 0.054 → 0.069 | 0.4 / 0.7 | +0.014 |
+| `lr300-ft` s1 | 0.079 | 0.169 | 0.121 → 0.176 | 0.6 / 0.0 | +0.015 |
+| `lr300-ft` s2 | 0.043 | 0.075 | 0.063 → 0.084 | 0.9 / 0.5 | +0.010 |
+
+  Every actor moved more than the 0.02 the reading asked for, including at 1/300 (0.04 to 0.08 within 25,000 actor updates). So `lr300-ft` is not "an unchanged v2", and a 300 times smaller learning rate reduced the near-fly movement at 125,000 by only about 2 to 3 times against the dense run's 0.13 at 1,000 steps. Across the nine runs, the final models with near-fly change at or below about 0.09 capture 0.33 to 0.76 and those at 0.11 or above capture 0.08 to 0.71; the relation is loose.
+- Seed 1 is the weakest in `lr30-ft` and `lr300-ft` and in the earlier gates; its source model starts with a wider near-fly std (0.121 against 0.054 and 0.063) and a larger critic error on v2's own actions (−4.84 near).
+
+### Reported, not gated
+
+Capture rate with the beam reaction off (rule fly, 200 seeds) and against the neural fly (60 seeds, stimulus off / on), seeds 0 / 1 / 2:
+
+| candidate | beam reaction off | neural, stimulus off | neural, stimulus on |
+| --- | --- | --- | --- |
+| `lr10-ft` | 0.850 / 0.965 / 0.400 | 0.950 / 0.967 / 0.467 | 0.950 / 0.983 / 0.467 |
+| `lr30-ft` | 0.725 / 0.340 / 0.940 | 0.750 / 0.350 / 0.933 | 0.567 / 0.383 / 0.917 |
+| `lr300-ft` | 0.970 / 0.765 / 0.985 | 0.983 / 0.450 / 0.967 | 0.950 / 0.583 / 0.967 |
+
+Several models that capture 0.5 to 0.76 under version 7 capture 0.94 to 0.985 when the fly does not react to the beam (`lr300-ft` s0 and s2, `lr30-ft` s2, `lr10-ft` s1): they still aim, and what they lose is the capture after the fly startles.
+
+### Decision
+
+Reject all three; aimer v2 stays the aimer under version 7. Lowering the actor learning rate changes when capture is lost but did not produce a fine-tuned model that matches v2 in 500,000 steps. This issue now has 30 fine-tuning runs and none is better than v2.
