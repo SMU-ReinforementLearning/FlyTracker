@@ -365,7 +365,7 @@ away from the measured return (`q_ref_err`, Follow-up 4 and `gate-mix.md`). Cand
 noisy; (3) the network (SB3's default, two layers of 256 for actor and for each critic) smooths a value that
 changes sharply; (4) bootstrapped targets carry the critic's own error. The control's critic has the same network
 and ranks no better, which speaks for (1) and (2) rather than (3). The user ordered the test of (3) on
-2026-11-29: train with a larger network (`gate-net.md`).
+2026-11-29: train with a larger network (`gate-remedy.md`).
 
 Limits: the branch points lie on the reference's own noise-free rollouts, which mostly capture, so a change has
 more to lose than to win; the mirror controls for this. One realisation per branch, heavy-tailed differences
