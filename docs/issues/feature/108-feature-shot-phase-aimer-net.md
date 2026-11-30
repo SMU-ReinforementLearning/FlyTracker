@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 11:08 UTC — RUNNING on vast.ai instance 63308744 since 2026-11-30 10:57 UTC: the 18 runs of `gate-long.md` in `/root/ft108l` (script `remote_run_long.sh`, which also measures each model and packs). Status: `bash runs/_ops108/stat4.sh`. When `/root/ft108l/state/RESULTS_READY` exists: `bash runs/_ops108/fetch4.sh` repeatedly until FETCHED (resumable, 8 minutes per call; then CKPT COMPLETE for the checkpoints), only then `vastai destroy instance 63308744` and check `vastai show instances` is empty; then the bootstraps declared in `gate-long.md`, the Verdict, a commit. A session cron checks every 30 minutes and dies with the session. THE INSTANCE COSTS MONEY UNTIL DESTROYED. Nothing is pushed.
+
 2026-11-30 10:48 UTC — DECLARED, not started: `gate-long.md` (18 runs, 1,000,000 steps each, position-error training with five values of gamma and the 512 network). Next: rent an instance (`runs/_ops108/offers.sh`, `runs/_ops103/rent.sh <offer>`, `runs/_ops108/target.sh <instance>`), `bash runs/_ops108/up4.sh`, read `/root/ft108l/state/setup.log` first, fetch when `/root/ft108l/state/RESULTS_READY` exists, destroy the instance only after the fetch verified. Nothing is pushed.
 
 2026-11-30 09:10 UTC — ALL MEASURED, nothing adopted by training. `gate-takeover.md` Verdict: plain reward 0.000; position error with gamma 0 reaches 0.67-0.82 (network alone, from scratch); gamma 0.9 and the slow 512 network stay low. Best aimer: v2 + flee-rule 0.960 / 3.732 s on the gate seeds, 0.945 / 3.941 s on seeds 50000-50199 (confirmed, no training). No instance is rented. Models: `runs/g108t/`, `runs/g108f/` (gitignored, this worktree only). Open for the user: which follow-up to run (gamma in between, longer training, error + capture bonus, imitation start), and whether to write up v2 + flee-rule as the next aimer (README, viewer data, `published/issues/108.json` not written). Nothing is pushed.
@@ -238,6 +240,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - None yet; nothing is measured.
 #### Notes
 - Helpers (gitignored): `runs/_ops108/remote_run_long.sh`, `up4.sh`. Instance directory `/root/ft108l`, models to `runs/g108l/`.
+
+### docs: 길게 돌리는 학습 18개를 instance에 올린 상태 적기 (#108)
+> why: a later session must be able to fetch the runs and destroy the instance
+#### Scope
+- This document only (Current State).
+#### Changes
+- None in code or gate files.
+#### Verification
+- `/root/ft108l/state/setup.log` read first: torch 2.15.0+cpu, sb3 2.9.2, env 7, 73 tests passed, the three v2 model hashes printed. 18 training processes counted. At 11:07 UTC the 256,256 runs had passed 50,000 steps 10 minutes after the start (about 3.5 h for 1,000,000); the 512 runs had not reached 50,000 yet.
+#### Notes
+- Bundle built at e28f85a, tracked files clean. Instance 63308744 (Ryzen 9 7950X3D, 32 effective cores, about $0.27/h).
 
 ## Management Notes
 ### Follow-up Candidates
