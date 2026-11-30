@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 10:48 UTC — DECLARED, not started: `gate-long.md` (18 runs, 1,000,000 steps each, position-error training with five values of gamma and the 512 network). Next: rent an instance (`runs/_ops108/offers.sh`, `runs/_ops103/rent.sh <offer>`, `runs/_ops108/target.sh <instance>`), `bash runs/_ops108/up4.sh`, read `/root/ft108l/state/setup.log` first, fetch when `/root/ft108l/state/RESULTS_READY` exists, destroy the instance only after the fetch verified. Nothing is pushed.
+
 2026-11-30 09:10 UTC — ALL MEASURED, nothing adopted by training. `gate-takeover.md` Verdict: plain reward 0.000; position error with gamma 0 reaches 0.67-0.82 (network alone, from scratch); gamma 0.9 and the slow 512 network stay low. Best aimer: v2 + flee-rule 0.960 / 3.732 s on the gate seeds, 0.945 / 3.941 s on seeds 50000-50199 (confirmed, no training). No instance is rented. Models: `runs/g108t/`, `runs/g108f/` (gitignored, this worktree only). Open for the user: which follow-up to run (gamma in between, longer training, error + capture bonus, imitation start), and whether to write up v2 + flee-rule as the next aimer (README, viewer data, `published/issues/108.json` not written). Nothing is pushed.
 
 2026-11-30 06:00 UTC — FETCHED and judged: the plain candidates `take5`, `take15` caught nothing (0.000), `gate-takeover.md` Verdict. Models in `runs/g108t/`. STILL RUNNING on instance 63239785: the focus set in `/root/ft108f` (18 runs done; `focus15-g0-n512` x3 at about 150,000 of 300,000 steps, roughly 25,000 steps per half hour while it shared cores). Next: when `/root/ft108f/state/RESULTS_READY` exists, `bash runs/_ops108/fetch3.sh`, destroy the instance, `bash runs/_ops108/boot2.sh` with the seven focus candidates, `shot_use.py`, the Verdict. A session cron (b997b4ac) checks every 30 minutes; it dies with the session.
@@ -225,6 +227,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - The first download was cut by the local machine's memory guard after 10 minutes; the script's own process kept running and finished, and its sha256 check passed after the file was complete. A resume attempt by `pull.sh` wrote into the same file while that process was still downloading; the verified file is the one the script completed.
 - Instance 63239785 destroyed after both fetches; `vastai show instances` listed none. The session cron was deleted.
 - Not reviewed by a second reader.
+
+### docs: 위치 오차 학습을 더 길게, gamma 여러 값으로 돌리는 gate 적기 (#108)
+> why: the user chose the follow-up "1번 진행해. 더 길게 학습하고 gamma도 여러 개로"
+#### Scope
+- `gate-long.md` (new): six candidates, window `3,15`, 1,000,000 steps, gamma 0, 0.3, 0.5, 0.7, 0.9 with 256,256 and gamma 0 with 512,512,512; baseline v2 + flee-rule (frozen file); readings for "does longer help" and "does a gamma in between help" fixed before training.
+#### Changes
+- No code change; `--gamma`, `--net`, `--shot-focus`, `--shot-takeover` exist since f2e3c68.
+#### Verification
+- None yet; nothing is measured.
+#### Notes
+- Helpers (gitignored): `runs/_ops108/remote_run_long.sh`, `up4.sh`. Instance directory `/root/ft108l`, models to `runs/g108l/`.
 
 ## Management Notes
 ### Follow-up Candidates

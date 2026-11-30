@@ -1,0 +1,68 @@
+# Gate — position-error training of the network after firing: longer, and several values of gamma
+
+Written 2026-11-30, before any of these runs is trained. Follows `gate-takeover.md`, whose Verdict left this open: the network trained on the position error of its own steps with gamma 0 caught 0.815 of the flies after 300,000 steps (`focus15-g0`), with gamma 0.9 it caught 0.047, and the 512,512,512 network was still improving when training ended. The user chose this follow-up: "1번 진행해. 더 길게 학습하고 gamma도 여러 개로".
+
+## What is trained
+
+Unchanged from the focus candidates of `gate-takeover.md`: aimer v2 (`accel-pen-rule`, fixed) aims before firing, the rule fires, the rule tracker turns during the first 3 steps of a shot, and from 3 steps after the firing step for 15 steps (window `3,15`) the network's output is the turn. `--shot-focus`: the learner sees only those steps; the reward of a step is minus the log-scale distance to the beam right after it (-1 when the fly is not visible) and nothing else. SAC from scratch. Only the training length, gamma and (one candidate) the network size change.
+
+| candidate | steps | `--gamma` | network |
+| --- | --- | --- | --- |
+| `long15-g0` | 1,000,000 | 0 | 256,256 |
+| `long15-g3` | 1,000,000 | 0.3 | 256,256 |
+| `long15-g5` | 1,000,000 | 0.5 | 256,256 |
+| `long15-g7` | 1,000,000 | 0.7 | 256,256 |
+| `long15-g9` | 1,000,000 | 0.9 | 256,256 |
+| `long15-g0-n512` | 1,000,000 | 0 | `--net 512,512,512` |
+
+Three training seeds each (0, 1, 2; the v2 model of the same seed before firing), 18 runs. Command: `--algo sac --steps 1000000 --eval-every 50000 --eval-episodes 10 --device cpu --shot-base <v2 run of seed k> --shot-takeover 3,15 --shot-focus --gamma <g> --seed <k>` (`--net 512,512,512` for the last). **The final model is used.** The checkpoints saved at each evaluation are not measured on the gate seeds.
+
+Only the window `3,15` is trained: it was the best window of the earlier set, `0,18` was level with it, and `3,5` was lower. `long15-g9` repeats `focus15-g9` at 3.3 times the length, to see whether length alone repairs gamma 0.9.
+
+## Baseline, frozen
+
+**v2 + flee-rule** (the rule tracker in the same window): `gate/v2-flee-rule.csv`, sha256 `f681391a4d680e00952f4e48264ee08cb9fd8948ecfa05449485260d11e3aded`, 0.960 / 3.732 s on the gate seeds. Not regenerated.
+
+Reference files, not regenerated: `gate/focus15-g0.csv` (0.815 / 4.971 s), `gate/focus15-g9.csv` (0.047), `gate/focus15-g0-n512.csv` (0.390 / 8.037 s), aimer v2 (0.843 / 4.851 s, file and hash as in `gate.md`).
+
+## Metric, data, gate
+
+As in `gate-takeover.md`: seeds 20000-20199, rule fly, version 7, `measure_v7.py`, `time` (10 s when not captured) and `capture`, mean over the three models, paired bootstrap with `--metric mae --lower-is-better`, 10,000 resamples, seed 42.
+
+- A candidate passes when P(better than v2 + flee-rule) >= 0.90 on `time`.
+- Exclusions: P < 0.10 on `capture` against the baseline -> not adopted; a model with P < 0.50 on `time` against the pooled baseline -> undecided; a missing seed is a failed run.
+- Six looks here, after nine in `gate-takeover.md` on the same seeds. A pass below P 0.995 needs a repeat with new training seeds and on unused measurement seeds before anything is named. If more than one passes, the one with the highest P on `time`.
+- Reported, not gated: each candidate against aimer v2; beam reaction off; neural fly (60 episodes, with and without stimulus).
+
+## The two questions, and how each is read (declared now)
+
+**Does longer training help?** Paired bootstrap on the gate seeds, `time`:
+
+- `long15-g0` against `focus15-g0`; `long15-g9` against `focus15-g9`; `long15-g0-n512` against `focus15-g0-n512`.
+- P >= 0.90 -> longer training helped that setting. P <= 0.10 -> it hurt. Between -> no difference shown.
+- The training evaluations (10 episodes every 50,000 steps, evaluation seed 10000) give the curve: where capture stops rising.
+
+**Does a gamma between 0 and 0.9 help?** Each of `long15-g3`, `long15-g5`, `long15-g7`, `long15-g9` against `long15-g0`, `time`, same rule (P >= 0.90 better, <= 0.10 worse). The shape over the five values is reported as it comes out; no value is selected by this comparison for anything but a repeat run.
+
+**Network size:** `long15-g0-n512` against `long15-g0`, same rule.
+
+Conclusions, fixed now:
+
+| observed | conclusion |
+| --- | --- |
+| a candidate passes | a network alone, trained on the position error, aims at the fleeing fly better than the rule tracker; repeat with new seeds, then candidate for the next aimer |
+| the best candidate is within the baseline (P between 0.10 and 0.90 on `time`) | the network reached the rule tracker; nothing adopted, a result in itself |
+| longer helped, but every candidate is still below the baseline | more of the same training closes part of the gap; report how much is left and whether the curve is still rising |
+| longer did not help `long15-g0` (P < 0.90 against `focus15-g0`) | the gamma-0 training had already converged at 300,000 steps; the remaining gap is not a matter of training length |
+| capture falls steadily as gamma rises | looking ahead hurts under this reward, as at 0.9 before |
+| some gamma above 0 beats gamma 0 | a short look ahead helps against the flight |
+
+The agent's expectation, written so it can be checked: `long15-g0` is better than `focus15-g0` (capture 0.85 to 0.92) and does not pass; `long15-g3` is level with `long15-g0`; capture falls from 0.5 on and `long15-g9` stays below 0.5; `long15-g0-n512` ends above 0.7 and not above `long15-g0`.
+
+## Limits known now
+
+One window, one reward shape, one training length per setting (the curve comes from 10-episode evaluations, not from gate measurements), three seeds, v2 before firing not retrained. With gamma above 0 the critic's target crosses the gap between two windows, because the learner's next step after the last step of a window is the first step of the next window. Not in this set: the error plus a capture bonus, a start from an imitation of the rule tracker, other windows, a critic-free method.
+
+## Verdict
+
+(not measured yet)
