@@ -65,4 +65,35 @@ One window, one reward shape, one training length per setting (the curve comes f
 
 ## Verdict
 
-(not measured yet)
+### The five 256,256 candidates (gamma 0 to 0.9, 1,000,000 steps)
+
+Measured 2026-11-30 on the gate seeds by the instance's script after each training (15 runs, all DONE, no error in the logs). The pooled files were built on the instance before the three 512 runs ended (`runs/_ops108/early4.sh`, archive and file hashes checked after download); the final fetch must reproduce the same files. Numbers from `runs/_ops108/boot2.sh` and `runs/_ops108/boot4.sh`.
+
+**No candidate passes. Nothing is adopted. The best aimer stays v2 + flee-rule (0.960 / 3.732 s).**
+
+| candidate | gamma | capture (per model) | time | P(better than v2 + flee-rule) on `time` | P(better than `long15-g0`) on `time` | beam reaction off |
+| --- | --- | --- | --- | --- | --- | --- |
+| v2 + flee-rule | | 0.960 | 3.732 s | baseline | | |
+| `focus15-g0` (300,000 steps) | 0 | 0.815 | 4.971 s | 0.000 | | 0.967 / 2.876 s |
+| `long15-g0` | 0 | 0.852 (0.795, 0.875, 0.885) | 4.860 s | 0.000 | | 0.973 / 2.720 s |
+| `long15-g3` | 0.3 | 0.740 (0.745, 0.755, 0.720) | 5.778 s | 0.000 | 0.000 | 0.962 / 3.025 s |
+| `long15-g5` | 0.5 | 0.768 (0.735, 0.805, 0.765) | 5.555 s | 0.000 | 0.000 | 0.970 / 2.879 s |
+| `long15-g7` | 0.7 | 0.698 (0.640, 0.735, 0.720) | 6.406 s | 0.000 | 0.000 | 0.975 / 2.944 s |
+| `long15-g9` | 0.9 | 0.237 (0.440, 0.240, 0.030) | 8.933 s | 0.000 | 0.000 | 0.725 / 5.695 s |
+
+P on `capture` against the baseline is 0.000 for all five; every single model has P 0.000 on `time` against the pooled baseline. Against aimer v2 (0.843 / 4.851 s), reported: `long15-g0` P 0.470 on `time` (+0.009 s, 95% CI [-0.255, +0.279]) and 0.651 on `capture`, level with v2; the other four P 0.000.
+
+**Does longer training help?**
+
+- `long15-g0` against `focus15-g0`: P 0.866 on `time` (-0.111 s, 95% CI [-0.309, +0.085]), below 0.90 -> by the rule fixed above, **no difference shown on `time`**. On `capture` P 0.996 (0.815 -> 0.852, +0.037, 95% CI [+0.008, +0.065]). Conclusion row: "the gamma-0 training had already converged at 300,000 steps; the remaining gap is not a matter of training length". The training evaluations agree: 9, 9, 9 of 10 at 250,000 steps and 9, 9, 8 of 10 at 1,000,000, without a rise in between.
+- `long15-g9` against `focus15-g9`: P 1.000 on `time` (0.047 -> 0.237) -> longer training helped gamma 0.9, which started catching only after 500,000 steps and is far from the others; its models differ widely (0.440, 0.240, 0.030).
+
+**Does a gamma between 0 and 0.9 help?** No. Each of 0.3, 0.5, 0.7, 0.9 is worse than gamma 0 with P 0.000 on `time` and on `capture`. The order is not strictly monotone (0.3: 0.740, 0.5: 0.768), but every value above 0 is lower than 0 and 0.9 is far lower. Conclusion row: "looking ahead hurts under this reward".
+
+With the beam reaction off the candidates with gamma up to 0.7 are level (0.962 to 0.975): the loss from a larger gamma appears when the fly flees.
+
+The agent's expectation: `long15-g0` at 0.85 to 0.92 and not passing, matched (0.852); `long15-g9` below 0.5, matched; "`long15-g3` level with `long15-g0`" was wrong (0.740 against 0.852).
+
+### `long15-g0-n512`
+
+(not measured yet; the three runs are still training)
