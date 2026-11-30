@@ -64,6 +64,19 @@ The agent's expectation, written so it can be checked: neither passes; both end 
 
 Limits known now: one setup (default SAC, 256,256, default reward, 1,000,000 steps, from scratch); the policy acts on every step and only the window's steps use its output, so most of the replay buffer holds actions that had no effect; the observation does not say whether the window is open.
 
+## Confirmation result
+
+Measured 2026-11-30 after this document was committed (cd8eeec), `runs/_ops108/confirm3.sh`, seeds 50000-50199, files in `confirm-flee/` (sha256 of `v2-shot-rule.csv` e8ec1c7f..., of `v2-flee-rule.csv` feb49edf...).
+
+| | capture (per model) | time | misfires / episode |
+| --- | --- | --- | --- |
+| v2 + shot-rule | 0.912 (0.875, 0.910, 0.950) | 4.422 s | 5.307 |
+| v2 + flee-rule | 0.945 (0.900, 0.955, 0.980) | 3.941 s | 5.348 |
+
+Paired bootstrap, 10,000 resamples, seed 42: `time` delta -0.481 s, 95% CI [-0.644, -0.323], P(better) 1.000; miss rate delta -0.033, CI [-0.055, -0.012], P 0.998. Per model on `time`: P 1.000 for each of the three.
+
+**Confirmed: letting the rule tracker keep the aim from 3 steps after firing for 15 steps, on top of v2 + shot-rule, is better than v2 + shot-rule under version 7 (rule fly).** No training is involved. Not measured: the neural fly, the beam reaction off, other window lengths (15 was the only length tried; it was not tuned).
+
 ## Verdict
 
 (not measured yet)

@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 00:20 UTC — RUNNING: the 6 runs of `gate-takeover.md` on vast.ai instance **63239785** (Ryzen 9 9950X, 32 threads, about $0.16/h, bills until destroyed), bundle of commit cd8eeec in `/root/ft108`, script `remote_run_take.sh`. SSH target `runs/_ops108/ssh_target.txt`. Read `/root/ft108/state/setup.log` and `logs/` first. When `/root/ft108/state/RESULTS_READY` exists: `bash runs/_ops108/fetch2.sh` (6 models, 24 outputs; prints FETCHED), then `vastai destroy instance 63239785 -y` and check `vastai show instances`. Then bootstraps of `take5` against `gate/v2-shot-rule.csv` and of `take15` against `gate/v2-flee-rule.csv`, `shot_use.py`, the Verdict. CONFIRMED meanwhile: v2 + flee-rule 0.945 / 3.941 s against v2 + shot-rule 0.912 / 4.422 s on seeds 50000-50199, P 1.000; it is the best aimer measured under version 7 so far and involves no training.
+
 2026-11-30 — NEW GATE `gate-takeover.md`: the user asked for a network that alone aims from 3 steps after firing (the first gate was a narrower thing, the agent's own reading). Candidates `take5` (window 3,5) and `take15` (3,15), 3 seeds, 1,000,000 steps, from scratch. New untrained baseline v2 + flee-rule 0.960 / 3.732 s on the gate seeds (v2 + shot-rule 0.915 / 4.233 s), confirmation on seeds 50000-50199 declared and not yet measured. Next: rent an instance, `bash runs/_ops108/up2.sh`, watch with `runs/_ops108/wait2.sh`, fetch with `runs/_ops108/fetch2.sh`, destroy the instance after FETCHED.
 
 2026-11-30 — FOLLOW-UP MEASURED: on seeds 40000-40199 `shot005` 0.915 / 4.230 s against v2 + shot-rule 0.913 / 4.234 s, P 0.559 on capture; not distinguished, the verdict stands (`gate.md`, "Result of the follow-up").
@@ -156,6 +158,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - `runs/_ops108/calib2.sh`: rule in window `3,5` reproduces the calibration of `gate.md` (0.92, 0.93, 0.96).
 #### Notes
 - Committed on the user's order to launch the training while they are away ("학습 인스턴스 빌려서 걸어놔"); not reviewed by a second reader. The help text of `--shot-takeover` is Korean like the other options.
+
+### docs: 규칙이 달아나는 0.3초 동안 조준을 잡는 조합의 확인 측정 적기 (#108)
+> why: gate-takeover.md declared this confirmation before it was measured
+#### Scope
+- `gate-takeover.md` (Confirmation result), `confirm-flee/` (pooled and per-model CSVs, truth for seeds 50000-50199).
+#### Changes
+- v2 + shot-rule 0.912 / 4.422 s, v2 + flee-rule 0.945 / 3.941 s; P 1.000 on time, 0.998 on capture.
+#### Verification
+- `runs/_ops108/confirm3.sh`: `measure_shot.py` and `measure_takeover.py --takeover 3,15 --policy rule` with `--seed 50000`, `measure_v7.py mean`, `paired_bootstrap.py`.
+#### Notes
+- The six training runs are running; this section is not the gate's verdict.
 
 ## Management Notes
 ### Follow-up Candidates
