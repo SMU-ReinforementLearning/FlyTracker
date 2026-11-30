@@ -85,6 +85,20 @@ A 15,000-step smoke run of `focus15-g0` on the local machine (not a gate run, mo
 
 The agent's expectation: the focus candidates catch flies where the plain ones do not (capture above 0.3 for at least one of the four), and none passes its baseline.
 
+## Second set of added candidates, 2026-11-30, before any focus candidate is trained
+
+Why: the user, while the first focus candidates were being prepared: "탐지 이후라면 초파리의 위치와 속도 등 알 수 있는 게 있으니, 발사 전 조준(평시)과 발사 후(비상시) 조준 모델을 나누어 학습하는 걸 진행해봐. 다양한 조합으로". The split is the one above: aimer v2 is the model before firing and stays fixed, the network is the model after firing; its observation already holds the fly's position on the image, distance and angular rate. More combinations of the model after firing are added. Earlier the user also asked whether 256,256 is too small.
+
+| candidate | window | `--gamma` | network | baseline |
+| --- | --- | --- | --- | --- |
+| `focus18-g0` | `0,18`: from the firing step itself, through the flight | 0 | 256,256 | v2 + flee-rule |
+| `focus18-g9` | `0,18` | 0.9 | 256,256 | v2 + flee-rule |
+| `focus15-g0-n512` | `3,15` | 0 | `--net 512,512,512` | v2 + flee-rule |
+
+With the window `0,18` the rule tracker is not used at all: v2 aims until the rule fires, then the network aims for 18 steps. v2 + flee-rule is the same span with the rule tracker in it (steps 0-2 of the shot by v2 + shot-rule, steps 3-17 by the window), so it is the baseline. Three seeds each, the command of the focus candidates. Gate, exclusions, readings and conclusions as above. This makes nine looks in this document; a pass below P 0.995 needs a repeat with new training seeds.
+
+Not in this set, named so the choice is visible: retraining the model before firing (v2 stays as it is), a capture bonus on top of the error, other window lengths, imitation of the rule tracker as a start.
+
 ## Confirmation result
 
 Measured 2026-11-30 after this document was committed (cd8eeec), `runs/_ops108/confirm3.sh`, seeds 50000-50199, files in `confirm-flee/` (sha256 of `v2-shot-rule.csv` e8ec1c7f..., of `v2-flee-rule.csv` feb49edf...).

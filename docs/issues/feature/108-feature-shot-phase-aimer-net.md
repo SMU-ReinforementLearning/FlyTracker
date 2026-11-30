@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 01:45 UTC — The focus set is now 7 conditions, 21 runs (`gate-takeover.md`, both "added" sections); `remote_run_focus.sh` starts all of them; `fetch3.sh` expects 21 models and 84 outputs.
+
 2026-11-30 01:30 UTC — ADDED: four focus candidates (`gate-takeover.md`, "Candidates added"), 12 runs, to be started on the same instance 63239785 next to the six plain runs with `bash runs/_ops108/up3.sh` (folder `/root/ft108f`, script `remote_run_focus.sh`, runs dir `runs/g108f`); fetch with `runs/_ops108/fetch3.sh`. The plain runs at 250,000 steps: 0/3 in every evaluation. Destroy the instance only after BOTH fetches printed FETCHED.
 
 2026-11-30 00:20 UTC — RUNNING: the 6 runs of `gate-takeover.md` on vast.ai instance **63239785** (Ryzen 9 9950X, 32 threads, about $0.16/h, bills until destroyed), bundle of commit cd8eeec in `/root/ft108`, script `remote_run_take.sh`. SSH target `runs/_ops108/ssh_target.txt`. Read `/root/ft108/state/setup.log` and `logs/` first. When `/root/ft108/state/RESULTS_READY` exists: `bash runs/_ops108/fetch2.sh` (6 models, 24 outputs; prints FETCHED), then `vastai destroy instance 63239785 -y` and check `vastai show instances`. Then bootstraps of `take5` against `gate/v2-shot-rule.csv` and of `take15` against `gate/v2-flee-rule.csv`, `shot_use.py`, the Verdict. CONFIRMED meanwhile: v2 + flee-rule 0.945 / 3.941 s against v2 + shot-rule 0.912 / 4.422 s on seeds 50000-50199, P 1.000; it is the best aimer measured under version 7 so far and involves no training.
@@ -184,6 +186,17 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 #### Notes
 - The whole suite was not rerun after this change (it was run after the takeover change: 297 passed, 1 unrelated failure); only `tests/test_shot_aim.py` was.
 - Not reviewed by a second reader; the user is away and asked for the runs to be started.
+
+### feat: 새 모델의 네트워크 크기 옵션과 발사 후 모델의 조합 더 적기 (#108)
+> why: the user asked for various combinations of a model before firing and a model after firing, and earlier whether 256,256 is too small
+#### Scope
+- `scripts/train.py` (`--net`, `algo.net`), `gate-takeover.md` (second added set: `focus18-g0`, `focus18-g9`, `focus15-g0-n512`).
+#### Changes
+- `--net 512,512,512` sets `policy_kwargs.net_arch` of a new model; refused with `--init-from`.
+#### Verification
+- `runs/_ops108/smoke4.sh`: 600-step training with `--net 512,512,512 --shot-takeover 0,18 --shot-focus`, the saved model's actor and critic have three layers of 512, `config.json` holds `net`.
+#### Notes
+- Not reviewed by a second reader.
 
 ## Management Notes
 ### Follow-up Candidates

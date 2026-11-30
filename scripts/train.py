@@ -173,6 +173,7 @@ def main() -> None:
         help="--shot-takeover 와 함께 쓴다. 정책이 혼자 돌리는 step 만 학습 자료로 쓰고, 보상은 그 step 직후의 위치 오차"
         "(빔까지 거리의 log 눈금, 안 보이면 1)만 쓴다. 포획 보상은 쓰지 않는다. 평가는 보통 환경에서 한다",
     )
+    p.add_argument("--net", default=None, help="새 모델의 actor 와 critic 의 은닉층 크기. 쉼표로 나눈다 (예: 512,512,512). 주지 않으면 알고리즘의 기본값(SAC 는 256,256). --init-from 과 함께 쓰지 않는다")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -268,6 +269,16 @@ def main() -> None:
         p.error("--init-critic-steps 는 --init-warmup 과 함께, sac 에서만 쓴다")
     if args.gamma is not None:
         algo_cfg["gamma"] = args.gamma
+    net = None
+    if args.net:
+        if args.init_from:
+            p.error("--net 은 --init-from 과 함께 쓰지 않는다")
+        try:
+            net = [int(x) for x in args.net.split(",")]
+            assert net and all(n > 0 for n in net)
+        except (ValueError, AssertionError):
+            p.error("--net 은 쉼표로 나눈 양의 정수다")
+        algo_cfg["net"] = net
     if args.critic_target != "min":
         if args.algo != "sac":
             p.error("--critic-target mean 은 sac 에서만 쓴다")
@@ -355,6 +366,8 @@ def main() -> None:
             model.target_entropy = args.target_entropy
     else:
         kwargs = {} if args.gamma is None else {"gamma": args.gamma}
+        if net:
+            kwargs["policy_kwargs"] = {"net_arch": net}
         if args.target_entropy is not None:
             kwargs["target_entropy"] = args.target_entropy
         model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
