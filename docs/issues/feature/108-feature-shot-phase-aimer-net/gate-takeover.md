@@ -114,4 +114,14 @@ Paired bootstrap, 10,000 resamples, seed 42: `time` delta -0.481 s, 95% CI [-0.6
 
 ## Verdict
 
+### Plain candidates `take5`, `take15` (default reward, 1,000,000 steps)
+
+Measured 2026-11-30 on the gate seeds by the instance's script after training (6 runs, all finished, no error in the logs; files verified by sha256 after download). Numbers from `runs/_ops108/boot2.sh take5:v2-shot-rule take15:v2-flee-rule`.
+
+**Neither passes; both caught nothing.** `take5`: capture 0.000 in each of the three models (600 episodes), 20.3 misfires per episode; P(better than v2 + shot-rule) 0.000 on `time` and on `capture`. `take15`: capture 0.000 in each model, 15.4 misfires per episode; P(better than v2 + flee-rule) 0.000 on both. With the beam reaction off they also catch nothing (0.000 in all six models). Every training evaluation of every run was 0/3 from the first to the last step; the mean evaluation return rose in the first 50,000 steps (about -35 to -28 for `take15`, -28 to -26 for `take5`) and stayed there.
+
+Reading "it experiences captures": no. Both candidates "did not start". Conclusion by the table fixed above: **SAC from scratch with the default reward did not learn the precise tracking a capture needs in 1,000,000 steps.** The agent's expectation (capture <= 0.5 for both) matched; the result is at the floor, not merely below 0.5.
+
+### Focus candidates
+
 (not measured yet)
