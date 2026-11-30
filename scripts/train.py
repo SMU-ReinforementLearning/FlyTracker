@@ -167,6 +167,12 @@ def main() -> None:
         help="--shot-base 와 함께 쓴다. START,STEPS. 발사한 step 에서 START step 뒤부터 STEPS step 동안은 기준선의 추적을 섞지 않고 "
         "정책의 행동 그대로 돌린다. 예: 3,15 는 빔이 닿고 0.06 초 뒤 초파리가 달아나는 0.3 초다. 이때 --shot-scale 은 0 이어도 된다",
     )
+    p.add_argument(
+        "--shot-focus",
+        action="store_true",
+        help="--shot-takeover 와 함께 쓴다. 정책이 혼자 돌리는 step 만 학습 자료로 쓰고, 보상은 그 step 직후의 위치 오차"
+        "(빔까지 거리의 log 눈금, 안 보이면 1)만 쓴다. 포획 보상은 쓰지 않는다. 평가는 보통 환경에서 한다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -198,6 +204,8 @@ def main() -> None:
             assert len(takeover) == 2 and takeover[0] >= 0 and takeover[1] >= 1
         except (ValueError, AssertionError):
             p.error("--shot-takeover 는 START,STEPS 다 (START 는 0 이상, STEPS 는 1 이상인 정수)")
+    if args.shot_focus and (not takeover or args.frame_stack > 1):
+        p.error("--shot-focus 는 --shot-takeover 와 함께, --frame-stack 없이 쓴다")
     if args.fire_prior != "none" and not args.aim:
         p.error("--fire-prior 는 --aim 과 함께 쓴다")
     # 학습 환경과 평가 환경이 조준 모델의 상태를 나누지 않게 따로 불러온다
@@ -213,12 +221,12 @@ def main() -> None:
     train_opponent = load_opponent(spec, other, cfg)
     eval_opponent = load_opponent(spec, other, cfg)
 
-    def build_env(opponent, aim=None, shot_base=None) -> gym.Env:
+    def build_env(opponent, aim=None, shot_base=None, focus=False) -> gym.Env:
         if args.side == "aimer":
             return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist,
                             control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior,
                             shot_base=shot_base.player if shot_base else None, shot_scale=args.shot_scale,
-                            shot_takeover=takeover)
+                            shot_takeover=takeover, shot_focus=focus)
         return make_fly_env(cfg, aimer=opponent.player, frame_stack=args.frame_stack)
 
     name = args.name or (args.algo if args.side == "aimer" else f"fly-{args.algo}")
@@ -239,6 +247,8 @@ def main() -> None:
         algo_cfg.update(shotBase=shot_bases[0].label, shotScale=args.shot_scale)
         if takeover:
             algo_cfg.update(shotTakeover=list(takeover))
+        if args.shot_focus:
+            algo_cfg.update(shotFocus=True)
     init_zip = None
     if args.init_from:
         src = Path(args.init_from)
@@ -279,7 +289,7 @@ def main() -> None:
         for f in ("model.zip", "config.json"):
             shutil.copy2(src / f, run.dir / "shot_base" / f)
 
-    env = Monitor(build_env(train_opponent, aims[0], shot_bases[0]))
+    env = Monitor(build_env(train_opponent, aims[0], shot_bases[0], focus=args.shot_focus))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     algo_class = ALGOS[args.algo]
     if args.critic_target == "mean":

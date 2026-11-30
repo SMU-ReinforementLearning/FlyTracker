@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 01:30 UTC — ADDED: four focus candidates (`gate-takeover.md`, "Candidates added"), 12 runs, to be started on the same instance 63239785 next to the six plain runs with `bash runs/_ops108/up3.sh` (folder `/root/ft108f`, script `remote_run_focus.sh`, runs dir `runs/g108f`); fetch with `runs/_ops108/fetch3.sh`. The plain runs at 250,000 steps: 0/3 in every evaluation. Destroy the instance only after BOTH fetches printed FETCHED.
+
 2026-11-30 00:20 UTC — RUNNING: the 6 runs of `gate-takeover.md` on vast.ai instance **63239785** (Ryzen 9 9950X, 32 threads, about $0.16/h, bills until destroyed), bundle of commit cd8eeec in `/root/ft108`, script `remote_run_take.sh`. SSH target `runs/_ops108/ssh_target.txt`. Read `/root/ft108/state/setup.log` and `logs/` first. When `/root/ft108/state/RESULTS_READY` exists: `bash runs/_ops108/fetch2.sh` (6 models, 24 outputs; prints FETCHED), then `vastai destroy instance 63239785 -y` and check `vastai show instances`. Then bootstraps of `take5` against `gate/v2-shot-rule.csv` and of `take15` against `gate/v2-flee-rule.csv`, `shot_use.py`, the Verdict. CONFIRMED meanwhile: v2 + flee-rule 0.945 / 3.941 s against v2 + shot-rule 0.912 / 4.422 s on seeds 50000-50199, P 1.000; it is the best aimer measured under version 7 so far and involves no training.
 
 2026-11-30 — NEW GATE `gate-takeover.md`: the user asked for a network that alone aims from 3 steps after firing (the first gate was a narrower thing, the agent's own reading). Candidates `take5` (window 3,5) and `take15` (3,15), 3 seeds, 1,000,000 steps, from scratch. New untrained baseline v2 + flee-rule 0.960 / 3.732 s on the gate seeds (v2 + shot-rule 0.915 / 4.233 s), confirmation on seeds 50000-50199 declared and not yet measured. Next: rent an instance, `bash runs/_ops108/up2.sh`, watch with `runs/_ops108/wait2.sh`, fetch with `runs/_ops108/fetch2.sh`, destroy the instance after FETCHED.
@@ -169,6 +171,19 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - `runs/_ops108/confirm3.sh`: `measure_shot.py` and `measure_takeover.py --takeover 3,15 --policy rule` with `--seed 50000`, `measure_v7.py mean`, `paired_bootstrap.py`.
 #### Notes
 - The six training runs are running; this section is not the gate's verdict.
+
+### feat: 네트워크가 맡은 step만, 위치 오차만으로 학습하는 옵션 넣기 (#108)
+> why: the plain takeover runs had not caught a fly at a quarter of their training; the user proposed to train on the position error instead of capture
+#### Scope
+- `flytracker/wrappers.py` (`ShotAim.peek`, `ShotFocus`, `make_env(shot_focus=)`), `scripts/train.py` (`--shot-focus`, training environment only, `algo.shotFocus`), `tests/test_shot_aim.py` (3 new tests), `gate-takeover.md` (four added candidates).
+#### Changes
+- With `--shot-focus` the learner's steps are the takeover steps only and the reward is the position error right after each of them. Evaluation environments are unchanged. Runs without the flag behave as before.
+#### Verification
+- `tests/test_shot_aim.py`: 14 passed (focus hands out only takeover steps; with the rule in the window it plays the same episode as the plain takeover player; refused without a takeover).
+- `runs/_ops108/smoke3.sh 0 15000`: trains, `config.json` holds `shotFocus`, `gamma`, `shotTakeover`; the model loads in `shot_use.py`.
+#### Notes
+- The whole suite was not rerun after this change (it was run after the takeover change: 297 passed, 1 unrelated failure); only `tests/test_shot_aim.py` was.
+- Not reviewed by a second reader; the user is away and asked for the runs to be started.
 
 ## Management Notes
 ### Follow-up Candidates

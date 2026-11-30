@@ -64,6 +64,27 @@ The agent's expectation, written so it can be checked: neither passes; both end 
 
 Limits known now: one setup (default SAC, 256,256, default reward, 1,000,000 steps, from scratch); the policy acts on every step and only the window's steps use its output, so most of the replay buffer holds actions that had no effect; the observation does not say whether the window is open.
 
+## Candidates added 2026-11-30, before any of them is trained
+
+Why: at 250,000 of 1,000,000 steps the six runs above had not caught a fly in any training evaluation (0/3 at every evaluation; mean return flat after 50,000 steps). The user proposed: "발사시점부터는, 포획이 아니라, 그냥 초파리 위치 오차로 학습해도 되지 않아?". The default reward already has a position-error term, but it is paid on all 500 steps of an episode while the network's output is used on 5 to 15 steps per shot, and the critic has to predict the return to the end of the episode.
+
+`--shot-focus` (`flytracker.wrappers.ShotFocus`, training environment only): the learner sees only the steps on which its output is the turn; between them the environment runs on with v2 and the rule. The reward of a step is the position error right after it and nothing else: minus the log-scale distance to the beam (0 on the beam, about 0.1 at the capture radius, 1 at 1 m) when the fly is visible, -1 when it is not. No capture reward, no time, action-change or lost terms. Evaluations and all measurements use the plain environment, as for the other candidates.
+
+| candidate | window | `--gamma` | baseline |
+| --- | --- | --- | --- |
+| `focus5-g0` | `3,5` | 0 | v2 + shot-rule |
+| `focus5-g9` | `3,5` | 0.9 | v2 + shot-rule |
+| `focus15-g0` | `3,15` | 0 | v2 + flee-rule |
+| `focus15-g9` | `3,15` | 0.9 | v2 + flee-rule |
+
+With gamma 0 the critic learns only the error right after an action; with 0.9 it also weighs the next few steps of the window (and, across the gap between two windows, the first steps of the next one). Three seeds each. Command: `--algo sac --steps 300000 --eval-every 25000 --eval-episodes 3 --device cpu --shot-base <v2 run of seed k> --shot-takeover <window> --shot-focus --gamma <g> --seed <k>`. 300,000 learner steps are 300,000 window steps, about what the 1,000,000-step runs above hold. The final model is used.
+
+Gate, exclusions, readings and the table of conclusions are those above, each candidate against the baseline of its window. This makes six looks in this document; a pass below P 0.99 needs a repeat with new training seeds before anything is named. If more than one candidate of a window passes, the one with the highest P on `time`.
+
+A 15,000-step smoke run of `focus15-g0` on the local machine (not a gate run, model discarded) caught 0/5 in each of its evaluations; it only showed that the option runs.
+
+The agent's expectation: the focus candidates catch flies where the plain ones do not (capture above 0.3 for at least one of the four), and none passes its baseline.
+
 ## Confirmation result
 
 Measured 2026-11-30 after this document was committed (cd8eeec), `runs/_ops108/confirm3.sh`, seeds 50000-50199, files in `confirm-flee/` (sha256 of `v2-shot-rule.csv` e8ec1c7f..., of `v2-flee-rule.csv` feb49edf...).

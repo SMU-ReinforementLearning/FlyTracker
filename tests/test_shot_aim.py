@@ -5,7 +5,7 @@ import pytest
 
 from flytracker.env import OBS, EnvConfig, FlyChaseEnv
 from flytracker.players import ShotAimPlayer, baseline_player
-from flytracker.wrappers import ShotAim, Takeover, make_env, shot_tracker, shot_turn
+from flytracker.wrappers import ShotAim, ShotFocus, Takeover, make_env, shot_tracker, shot_turn
 
 
 class Fixed:
@@ -169,3 +169,52 @@ def test_takeover_wrapper_and_player_play_the_same_episode():
         rewards_c.append(r)
         done = term or trunc
     assert rewards_a != rewards_c  # the takeover changed the episode
+
+
+def test_focus_gives_only_takeover_steps_and_the_error_as_reward():
+    cfg = EnvConfig()
+    tracker = shot_tracker(cfg)
+    env = make_env(cfg, shot_base=baseline_player(cfg), shot_takeover=(3, 15), shot_focus=True)
+    assert isinstance(env, ShotFocus)
+    obs, _ = env.reset(seed=3)
+    core = env.unwrapped
+    steps, done = 0, False
+    while not done:
+        assert env.env.peek()  # every observation handed out is one the policy acts on
+        t_before = core.t
+        obs, r, term, trunc, _ = env.step(np.asarray(tracker.track(np.asarray(obs, dtype=float)), dtype=float)[:2])
+        assert -1.0 <= r <= 0.0 and core.t > t_before
+        steps += 1
+        done = term or trunc
+    assert 0 < steps < round(cfg.max_seconds / cfg.dt)
+
+
+def test_focus_with_the_rule_in_the_window_plays_the_plain_takeover_episode():
+    cfg = EnvConfig()
+    tracker = shot_tracker(cfg)
+
+    class Rule:
+        def predict(self, obs, deterministic=True):
+            return np.asarray(tracker.track(np.asarray(obs, dtype=float)), dtype=float)[:2], None
+
+    focus = make_env(cfg, shot_base=baseline_player(cfg), shot_takeover=(3, 15), shot_focus=True)
+    obs, _ = focus.reset(seed=5)
+    done = False
+    while not done:
+        obs, _, term, trunc, info = focus.step(Rule().predict(obs)[0])
+        done = term or trunc
+    raw = FlyChaseEnv(cfg)
+    player = ShotAimPlayer(Rule(), baseline_player(cfg), shot_tracker(cfg), takeover=(3, 15))
+    player.reset()
+    o, _ = raw.reset(seed=5)
+    done = False
+    while not done:
+        o, _, term, trunc, info_b = raw.step(player.act(o))
+        done = term or trunc
+    assert info["t"] == info_b["t"] and info["captured"] == info_b["captured"]
+
+
+def test_focus_needs_a_takeover():
+    cfg = EnvConfig()
+    with pytest.raises(ValueError):
+        make_env(cfg, shot_base=baseline_player(cfg), shot_scale=0.1, shot_focus=True)

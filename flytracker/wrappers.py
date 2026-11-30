@@ -290,6 +290,7 @@ class ShotAim(gym.Wrapper):
             raise ValueError(f"shot scale must not be negative, got {scale!r}")
         self.base, self.scale = base, scale
         self.takeover = Takeover(*takeover) if takeover else None
+        self._next = None  # peek 이 미리 구한 (base 의 행동, 이 step 을 정책이 혼자 맡는지)
         self.tracker = shot_tracker(env.unwrapped.config)
         self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
         self._obs = None
@@ -298,15 +299,59 @@ class ShotAim(gym.Wrapper):
         self.base.reset()
         if self.takeover:
             self.takeover.reset()
+        self._next = None
         self._obs, info = self.env.reset(**kwargs)
         return self._obs, info
 
+    def peek(self) -> bool:
+        """다음 step 을 정책이 혼자 맡는지. 여러 번 불러도 base 와 Takeover 는 한 번만 진행한다."""
+        if self._next is None:
+            a = self.base.act(self._obs)
+            self._next = (a, takeover_now(self.takeover, self._obs, a))
+        return self._next[1]
+
     def step(self, action):
-        a = self.base.act(self._obs)
-        own = takeover_now(self.takeover, self._obs, a)
+        self.peek()
+        a, own = self._next
+        self._next = None
         out = self.env.step(shot_turn(self._obs, a, action, self.tracker, self.scale, own=own))
         self._obs = out[0]
         return out
+
+
+class ShotFocus(gym.Wrapper):
+    """정책이 혼자 맡는 step 만 학습에 내보낸다 (ShotAim 의 takeover 위에 씌운다. 학습 환경에만 쓴다).
+
+    step 은 정책의 행동으로 한 step 을 진행한 뒤, 다음에 정책이 맡을 step 이 올 때까지 base 로 환경을 돌린다.
+    보상은 정책의 행동 직후의 위치 오차 하나다: 초파리가 보이면 −(빔까지 거리의 log 눈금, 0~1), 안 보이면 −1.
+    포획 보상과 그 밖의 항은 쓰지 않는다. reset 은 정책이 맡을 첫 step 까지 돌리고, 그 전에 에피소드가 끝나면 다시 시작한다.
+    """
+
+    def __init__(self, env: ShotAim):
+        super().__init__(env)
+        if not isinstance(env, ShotAim) or env.takeover is None:
+            raise ValueError("ShotFocus needs a ShotAim with a takeover")
+        self._idle = np.zeros(2, dtype=np.float32)
+
+    def _skip(self, obs, terminated, truncated, info):
+        while not (terminated or truncated) and not self.env.peek():
+            obs, _, terminated, truncated, info = self.env.step(self._idle)
+        return obs, terminated, truncated, info
+
+    def reset(self, **kwargs):
+        while True:
+            obs, info = self.env.reset(**kwargs)
+            kwargs = {k: v for k, v in kwargs.items() if k != "seed"}  # 다시 시작할 때는 같은 seed 를 되풀이하지 않는다
+            obs, terminated, truncated, info = self._skip(obs, False, False, info)
+            if not (terminated or truncated):
+                return obs, info
+
+    def step(self, action):
+        obs, _, terminated, truncated, info = self.env.step(action)
+        core = self.env.unwrapped
+        reward = -(core._beam_ratio() if core._proj.visible else 1.0)
+        obs, terminated, truncated, info = self._skip(obs, terminated, truncated, info)
+        return obs, float(reward), terminated, truncated, info
 
 
 def make_env(
@@ -322,6 +367,7 @@ def make_env(
     shot_base=None,
     shot_scale: float = 0.0,
     shot_takeover: tuple[int, int] | None = None,
+    shot_focus: bool = False,
 ) -> gym.Env:
     """조준기 쪽 환경. action_mode 는 'continuous' 또는 'discrete'. frame_stack 이 2 이상이면 최근 관측을 쌓는다.
 
@@ -334,11 +380,16 @@ def make_env(
     shot_base 를 주면 조준과 발사는 그 player 가 하고 정책은 쏘는 동안의 조준만 고친다(ShotAim). shot_scale 은 보정의 크기다.
     aim 과 함께 쓰지 않고, assist, control, fire 는 기본값이어야 한다.
     shot_takeover 를 (start, steps) 로 주면 발사한 step 에서 start step 뒤부터 steps step 동안은 정책이 혼자 돌린다.
+    shot_focus 가 True 면 그 구간의 step 만 내보내고 보상은 위치 오차만 쓴다(ShotFocus). 학습 환경에만 쓰고 frame_stack 은 1 이어야 한다.
     """
     if shot_base is not None:
         if aim is not None or action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
             raise ValueError("shot_base needs action_mode 'continuous', no aim and default assist, control and fire")
         env = ShotAim(FlyChaseEnv(config, fly=fly), shot_base, shot_scale, shot_takeover)
+        if shot_focus:
+            if frame_stack > 1 or shot_takeover is None:
+                raise ValueError("shot_focus needs shot_takeover and frame_stack 1")
+            return ShotFocus(env)
         return gym.wrappers.FrameStackObservation(env, frame_stack) if frame_stack > 1 else env
     if aim is not None:
         if action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
