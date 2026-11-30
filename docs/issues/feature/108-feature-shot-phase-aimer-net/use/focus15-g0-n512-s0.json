@@ -1,0 +1,21 @@
+{
+  "run": "focus15-g0-n512-s0",
+  "scale": 0.0,
+  "episodes": 100,
+  "seeds": [
+    20000,
+    20099
+  ],
+  "capture": 0.35,
+  "shot_steps": 23622,
+  "mean_abs": 0.2964967314102498,
+  "mean_abs_yaw_pitch": [
+    0.406,
+    0.187
+  ],
+  "mean_signed_yaw_pitch": [
+    -0.0336,
+    0.0068
+  ],
+  "share_at_bound": 0.0
+}

@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 09:10 UTC — ALL MEASURED, nothing adopted by training. `gate-takeover.md` Verdict: plain reward 0.000; position error with gamma 0 reaches 0.67-0.82 (network alone, from scratch); gamma 0.9 and the slow 512 network stay low. Best aimer: v2 + flee-rule 0.960 / 3.732 s on the gate seeds, 0.945 / 3.941 s on seeds 50000-50199 (confirmed, no training). No instance is rented. Models: `runs/g108t/`, `runs/g108f/` (gitignored, this worktree only). Open for the user: which follow-up to run (gamma in between, longer training, error + capture bonus, imitation start), and whether to write up v2 + flee-rule as the next aimer (README, viewer data, `published/issues/108.json` not written). Nothing is pushed.
+
 2026-11-30 06:00 UTC — FETCHED and judged: the plain candidates `take5`, `take15` caught nothing (0.000), `gate-takeover.md` Verdict. Models in `runs/g108t/`. STILL RUNNING on instance 63239785: the focus set in `/root/ft108f` (18 runs done; `focus15-g0-n512` x3 at about 150,000 of 300,000 steps, roughly 25,000 steps per half hour while it shared cores). Next: when `/root/ft108f/state/RESULTS_READY` exists, `bash runs/_ops108/fetch3.sh`, destroy the instance, `bash runs/_ops108/boot2.sh` with the seven focus candidates, `shot_use.py`, the Verdict. A session cron (b997b4ac) checks every 30 minutes; it dies with the session.
 
 2026-11-30 01:45 UTC — The focus set is now 7 conditions, 21 runs (`gate-takeover.md`, both "added" sections); `remote_run_focus.sh` starts all of them; `fetch3.sh` expects 21 models and 84 outputs.
@@ -210,6 +212,19 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - `runs/_ops108/fetch2.sh` (sha256, 6 models, 24 outputs, gate hashes), `runs/_ops108/boot2.sh`.
 #### Notes
 - The focus runs are still on the instance (18 of 21 trained and measured there; the three 512-network runs are training). The instance is kept until `fetch3.sh` prints FETCHED.
+
+### docs: 위치 오차로 학습한 발사 후 네트워크 일곱 조건의 판정 적기 (#108)
+> why: the 21 focus runs finished and were measured
+#### Scope
+- `gate-takeover.md` (Verdict, focus candidates), `gate/focus*.csv` and their per-model and beam-reaction-off files, `use/` (output-use files of the new models).
+#### Changes
+- No candidate passes. Gamma 0: 0.670, 0.815, 0.818; gamma 0.9: 0.047-0.142; 512 network: 0.390. Baselines 0.915 and 0.960.
+#### Verification
+- `runs/_ops108/fetch3.sh` printed FETCHED (sha256 of the archives, 21 models, 84 outputs, gate hashes). `runs/_ops108/boot2.sh` with the seven candidates; `runs/_ops108/use2.sh`.
+#### Notes
+- The first download was cut by the local machine's memory guard after 10 minutes; the script's own process kept running and finished, and its sha256 check passed after the file was complete. A resume attempt by `pull.sh` wrote into the same file while that process was still downloading; the verified file is the one the script completed.
+- Instance 63239785 destroyed after both fetches; `vastai show instances` listed none. The session cron was deleted.
+- Not reviewed by a second reader.
 
 ## Management Notes
 ### Follow-up Candidates

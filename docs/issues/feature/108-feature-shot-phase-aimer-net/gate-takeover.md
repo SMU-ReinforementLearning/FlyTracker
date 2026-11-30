@@ -122,6 +122,42 @@ Measured 2026-11-30 on the gate seeds by the instance's script after training (6
 
 Reading "it experiences captures": no. Both candidates "did not start". Conclusion by the table fixed above: **SAC from scratch with the default reward did not learn the precise tracking a capture needs in 1,000,000 steps.** The agent's expectation (capture <= 0.5 for both) matched; the result is at the floor, not merely below 0.5.
 
-### Focus candidates
+### Focus candidates (position error as the only reward, only the network's own steps, 300,000 steps)
 
-(not measured yet)
+Measured 2026-11-30 on the gate seeds by the instance's script after training (21 runs, all finished, no error in the logs; archives verified by sha256, 21 models, 84 outputs). Numbers from `runs/_ops108/boot2.sh` with the seven candidates.
+
+**No candidate passes. Nothing is adopted. The best aimer stays v2 + flee-rule (0.960 / 3.732 s), which involves no training.**
+
+| candidate | window | gamma | capture (per model) | time | P(better than its baseline) on `time` | beam reaction off |
+| --- | --- | --- | --- | --- | --- | --- |
+| v2 + shot-rule | | | 0.915 | 4.233 s | baseline of the `3,5` window | |
+| v2 + flee-rule | | | 0.960 | 3.732 s | baseline of the other windows | |
+| `focus5-g0` | 3,5 | 0 | 0.670 (0.670, 0.700, 0.640) | 6.015 s | 0.000 | 0.857 / 4.038 s |
+| `focus5-g9` | 3,5 | 0.9 | 0.125 (0.240, 0.040, 0.095) | 9.462 s | 0.000 | 0.378 / 8.200 s |
+| `focus15-g0` | 3,15 | 0 | 0.815 (0.775, 0.845, 0.825) | 4.971 s | 0.000 | 0.967 / 2.876 s |
+| `focus15-g9` | 3,15 | 0.9 | 0.047 (0.065, 0.075, 0.000) | 9.807 s | 0.000 | 0.300 / 8.426 s |
+| `focus18-g0` | 0,18 | 0 | 0.818 (0.715, 0.855, 0.885) | 5.177 s | 0.000 | 0.973 / 2.835 s |
+| `focus18-g9` | 0,18 | 0.9 | 0.142 (0.395, 0.015, 0.015) | 9.336 s | 0.000 | 0.492 / 7.201 s |
+| `focus15-g0-n512` | 3,15 | 0 | 0.390 (0.280, 0.535, 0.355) | 8.037 s | 0.000 | 0.790 / 4.985 s |
+
+P on `capture` against the baseline is 0.000 for all seven, and every single model has P 0.000 on `time` against its pooled baseline. Against aimer v2 (0.843 / 4.851 s), reported: `focus15-g0` P 0.174 on `time` (+0.120 s, 95% CI [-0.137, +0.371]) and 0.075 on `capture`; `focus18-g0` P 0.009 on `time`; all others 0.000. So the best learned combinations are about level with v2 alone, or slightly behind it, and clearly behind the rule tracker in the same window.
+
+Against the conclusions fixed before measuring:
+
+- Gamma 0 (`focus5-g0`, `focus15-g0`, `focus18-g0`): "catches (capture > 0.5) but is worse than its baseline -> it learned to track, less precisely than the rule". **The network alone, trained from scratch, catches 0.67 to 0.82 of the flies** where the same network with the default reward caught none.
+- Gamma 0.9 (all three) and `take5`, `take15`: "catches little or nothing -> did not learn the precise tracking".
+- `focus15-g0-n512`: capture 0.390, below 0.5, the same row. Its training evaluations first showed a capture at 225,000 steps (the 256,256 runs at 100,000 to 175,000) and it was still improving when training ended, so this is "the larger network learned more slowly in 300,000 steps", not "the larger network is worse".
+- The agent's expectation (a focus candidate above 0.3, none passes) matched.
+
+What the comparison shows, beyond the table of conclusions:
+
+- **The reward was the obstacle, not the structure.** Same wrapper, same SAC, same network: default reward 0.000, position error on the network's own steps with gamma 0 up to 0.82.
+- **Looking ahead hurt.** With gamma 0.9 the critic has to predict a discounted sum again and capture falls to 0.05-0.14. This agrees with #103's finding that the critic's value is not precise enough to rank nearby actions; with gamma 0 the critic only has to predict the next error.
+- **The flight is what the network misses.** With the beam reaction off `focus15-g0` and `focus18-g0` catch 0.967 and 0.973 in 2.9 s; with it on, 0.815 and 0.818. v2 + flee-rule under the beam reaction is 0.960. (No baseline of v2 + flee-rule with the beam reaction off was measured, so the first pair is not a comparison with the rule.)
+- **Replacing the rule tracker during the first 3 steps costs nothing measurable**: `focus18-g0` (no rule tracker at all) and `focus15-g0` are level (0.818 / 5.177 s and 0.815 / 4.971 s).
+
+Reading "what it outputs" (`shot_use.py`, 100 episodes of the gate seeds, files in `use/`): mean absolute output in the window 0.27-0.31 for the gamma-0 candidates with 256,256, 0.29-0.30 for the 512 network, 0.26-0.35 for gamma 0.9; signed means within 0.05 of zero; no output at the bound. For the plain candidates the same measure gives `take5-s0` 0.485, `take5-s1` 0.504, `take5-s2` 0.526, `take15-s0` 0.491, `take15-s1` 0.516, `take15-s2` 0.532. The size of the output does not separate the candidates that catch from those that do not.
+
+Training evaluations: gamma-0 candidates with 256,256 show their first captures between 100,000 and 175,000 steps and are at 3/3 (some 2/3) from about 200,000 steps on; gamma 0.9 mostly 0/3 to the end.
+
+Limits: one reward shape (log-scale distance), one training length, the 512 network not trained to convergence; gamma only 0 and 0.9; v2 before firing was not retrained; `shot_use.py` on 100 episodes, not 200. Not tried: a value of gamma in between, a longer training, the error plus a capture bonus, starting from an imitation of the rule tracker, a critic-free method.
