@@ -51,12 +51,15 @@ def main() -> None:
     used: list[np.ndarray] = []
     inner = players.shot_turn
 
-    def recording(obs, base_action, correction, tracker, scale):
+    def recording(obs, base_action, correction, tracker, scale, own=False):
         o = np.asarray(obs, dtype=float).reshape(-1)
         a = np.asarray(base_action, dtype=float).reshape(-1)
-        if o[OBS["visible"]][0] > 0.5 and (o[OBS["shot"]][0] > 0.0 or a[2] > 0.0):  # the condition of wrappers.shot_turn
+        if own:
+            if o[OBS["visible"]][0] > 0.5:  # a takeover step: the output is the turn itself
+                used.append(np.asarray(correction, dtype=float).reshape(-1)[:2].copy())
+        elif scale > 0 and o[OBS["visible"]][0] > 0.5 and (o[OBS["shot"]][0] > 0.0 or a[2] > 0.0):  # the condition of wrappers.shot_turn
             used.append(np.asarray(correction, dtype=float).reshape(-1)[:2].copy())
-        return inner(obs, base_action, correction, tracker, scale)
+        return inner(obs, base_action, correction, tracker, scale, own=own)
 
     players.shot_turn = recording
     estimator = baseline_player(cfg).policy

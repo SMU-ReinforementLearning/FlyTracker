@@ -161,6 +161,12 @@ def main() -> None:
         "쏘는 것을 규칙에 맡긴 모델이어야 하고, 새 실행 폴더의 shot_base/ 에 복사한다",
     )
     p.add_argument("--shot-scale", type=float, default=0.0, help="--shot-base 와 함께 쓴다. 정책의 행동 1 이 더하는 각속도 행동의 크기")
+    p.add_argument(
+        "--shot-takeover",
+        default=None,
+        help="--shot-base 와 함께 쓴다. START,STEPS. 발사한 step 에서 START step 뒤부터 STEPS step 동안은 기준선의 추적을 섞지 않고 "
+        "정책의 행동 그대로 돌린다. 예: 3,15 는 빔이 닿고 0.06 초 뒤 초파리가 달아나는 0.3 초다. 이때 --shot-scale 은 0 이어도 된다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -180,10 +186,18 @@ def main() -> None:
     if args.aim and (args.side != "aimer" or action_mode != "continuous" or args.assist > 0 or args.control != "rate" or args.fire != "policy"):
         p.error("--aim 은 조준기 쪽 연속 행동에서, --assist, --control, --fire 없이 쓴다")
     if args.shot_base and (args.aim or args.side != "aimer" or action_mode != "continuous" or args.assist > 0
-                           or args.control != "rate" or args.fire != "policy" or args.shot_scale <= 0):
-        p.error("--shot-base 는 조준기 쪽 연속 행동에서, --aim, --assist, --control, --fire 없이, 0 보다 큰 --shot-scale 과 함께 쓴다")
-    if args.shot_scale != 0 and not args.shot_base:
-        p.error("--shot-scale 은 --shot-base 와 함께 쓴다")
+                           or args.control != "rate" or args.fire != "policy"
+                           or (args.shot_scale <= 0 and not args.shot_takeover) or args.shot_scale < 0):
+        p.error("--shot-base 는 조준기 쪽 연속 행동에서, --aim, --assist, --control, --fire 없이, 0 보다 큰 --shot-scale 이나 --shot-takeover 와 함께 쓴다")
+    if (args.shot_scale != 0 or args.shot_takeover) and not args.shot_base:
+        p.error("--shot-scale 과 --shot-takeover 는 --shot-base 와 함께 쓴다")
+    takeover = None
+    if args.shot_takeover:
+        try:
+            takeover = tuple(int(x) for x in args.shot_takeover.split(","))
+            assert len(takeover) == 2 and takeover[0] >= 0 and takeover[1] >= 1
+        except (ValueError, AssertionError):
+            p.error("--shot-takeover 는 START,STEPS 다 (START 는 0 이상, STEPS 는 1 이상인 정수)")
     if args.fire_prior != "none" and not args.aim:
         p.error("--fire-prior 는 --aim 과 함께 쓴다")
     # 학습 환경과 평가 환경이 조준 모델의 상태를 나누지 않게 따로 불러온다
@@ -203,7 +217,8 @@ def main() -> None:
         if args.side == "aimer":
             return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist,
                             control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior,
-                            shot_base=shot_base.player if shot_base else None, shot_scale=args.shot_scale)
+                            shot_base=shot_base.player if shot_base else None, shot_scale=args.shot_scale,
+                            shot_takeover=takeover)
         return make_fly_env(cfg, aimer=opponent.player, frame_stack=args.frame_stack)
 
     name = args.name or (args.algo if args.side == "aimer" else f"fly-{args.algo}")
@@ -222,6 +237,8 @@ def main() -> None:
         algo_cfg.update(aim=aims[0].label, firePrior=args.fire_prior)
     if args.shot_base:
         algo_cfg.update(shotBase=shot_bases[0].label, shotScale=args.shot_scale)
+        if takeover:
+            algo_cfg.update(shotTakeover=list(takeover))
     init_zip = None
     if args.init_from:
         src = Path(args.init_from)

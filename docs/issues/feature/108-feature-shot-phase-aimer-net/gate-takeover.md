@@ -1,0 +1,69 @@
+# Gate — a network that alone aims at the fleeing fly, on top of aimer v2, under version 7
+
+Written 2026-11-30, before any training of these candidates.
+
+Why: `gate.md` measured a correction of at most 2% added to the rule tracker during the shot. The user said that was not what they had asked for: "내가 해보라 한 건 레이져 맞고 0.06초 지나서 날뛰기 시작한 시점부터를 조준하는 네트워크였잖아", and for the start of the window: "발사하고 3 스텝 부터 세면 되지 않아?". The agent had narrowed the proposal on its own guess that a network alone would never experience a capture; that guess is tested here instead of assumed.
+
+## What is trained
+
+Aimer v2 aims and the rule fires, as always. During a shot the rule tracker turns (v2 + shot-rule). **From 3 steps (0.06 s) after the step that fires, the network's two outputs are the turn itself** (rate action in [-1, 1], no rule tracker mixed in), while the fly is visible (`flytracker.wrappers.Takeover`, `--shot-takeover START,STEPS`). A firing inside the window extends it. The rule fly startles 0.06 s after a firing beam touches it and flees for 0.3 s at 1.6 times its speed; the rule fires when the beam is estimated to be on the fly, so "3 steps after firing" is the start of the flight in the usual case. The aimer cannot observe the startle itself.
+
+The user did not say when the network hands the aim back, so both ends are candidates:
+
+| candidate | window | what it covers |
+| --- | --- | --- |
+| `take5` | `3,5`: steps 3-7 after firing | the rest of that shot (a shot is 8 steps) |
+| `take15` | `3,15`: steps 3-17 after firing | the 0.3 s of the flight, including re-aiming after the shot |
+
+Three training seeds each (0, 1, 2; the model of seed k sits on the v2 model of seed k). Command: `--algo sac --steps 1000000 --eval-every 50000 --eval-episodes 3 --device cpu --shot-base <v2 run of seed k> --shot-takeover <window> --seed <k>`, everything else the default of `scripts/train.py` (SAC of SB3 2.9.2 from scratch, networks 256,256, default reward, rule fly). The final model is used.
+
+## Where training starts (measured before this document, seeds 30000-30099, `measure_takeover.py`, three v2 models)
+
+| the window is filled with | `3,5` | `3,15` |
+| --- | --- | --- |
+| no turn (zero) | 0.00, 0.00, 0.00 | 0.00, 0.00, 0.00 |
+| uniform noise | 0.00, 0.00, 0.00 | 0.00, 0.00, 0.00 |
+| the rule tracker | 0.92, 0.93, 0.96 | 0.93, 0.98, 1.00 |
+
+An untrained network catches nothing, so SAC has to learn to track from the dense reward before it sees a capture. With the rule tracker in the window `3,5` is v2 + shot-rule again (same numbers as the calibration of `gate.md`), and `3,15` is a new untrained combination that looked better, see the next section.
+
+## Baselines, frozen
+
+- **v2 + shot-rule**: `gate/v2-shot-rule.csv`, sha256 `6605bfcfa0ff4bce8fc6ed4e2e1d6ade8f0e268cb3fea2469a1c5dc25831d7bf` (0.915 / 4.233 s). Baseline of `take5`.
+- **v2 + flee-rule** (new): the rule tracker turns during the shot and through the window `3,15`. `gate/v2-flee-rule.csv`, sha256 `f681391a4d680e00952f4e48264ee08cb9fd8948ecfa05449485260d11e3aded`, measured 2026-11-30 on the gate seeds with `measure_takeover.py --takeover 3,15 --policy rule`: **0.960 / 3.732 s** (models 0.935 / 3.881, 0.970 / 3.730, 0.975 / 3.585). Baseline of `take15`.
+- Aimer v2 (reported): 0.843 / 4.851 s, file and hash as in `gate.md`.
+
+## Confirmation of v2 + flee-rule, declared now
+
+v2 + flee-rule was noticed in the table above and then measured on the gate seeds, so its lead over v2 + shot-rule there (0.960 against 0.915) is a look after the fact. It is measured once on seeds never used, **50000-50199**: both combinations, the three v2 models, mean over the models, paired bootstrap (10,000 resamples, seed 42). **v2 + flee-rule is confirmed as better than v2 + shot-rule when P(better) >= 0.90 on `time` and P on `capture` is not below 0.10.** No training is involved. Files in `confirm-flee/`.
+
+## Metric, data, gate
+
+As in `gate.md`: seeds 20000-20199, `measure_v7.py`, `time` (10 s when not captured) and `capture`, mean over the three models, paired bootstrap with `--metric mae --lower-is-better`, 10,000 resamples, seed 42.
+
+- `take5` passes when P(better than v2 + shot-rule) >= 0.90 on `time`; `take15` passes when P(better than v2 + flee-rule) >= 0.90 on `time`.
+- Exclusions: P < 0.10 on `capture` against the same baseline -> not adopted; a model with P < 0.50 on `time` against the pooled baseline -> undecided; a missing seed is a failed run.
+- Two looks. A pass below P 0.975 needs a repeat with new training seeds before anything is named.
+- Reported, not gated: each candidate against aimer v2 and against the other baseline; beam reaction off; neural fly (60 episodes).
+
+## Readings, declared now
+
+- **It experiences captures**: captures in the training evaluations (3 episodes every 50,000 steps) and the training episode length by fifth of training. A candidate whose evaluations never show a capture "did not start".
+- **What it outputs**: `shot_use.py` on the final models (mean absolute and signed output in the window).
+
+Conclusions, fixed now:
+
+| observed | conclusion |
+| --- | --- |
+| a candidate passes | a network alone aims at the fleeing fly better than the rule tracker does; candidate for the next aimer |
+| a candidate is within its baseline (P between 0.10 and 0.90 on `time`) | SAC learned from scratch to track about as well as the rule in that window; a result in itself, nothing adopted |
+| a candidate catches (capture > 0.5) but is worse than its baseline | it learned to track, less precisely than the rule |
+| a candidate catches little or nothing (capture <= 0.5) | SAC from scratch did not learn the precise tracking a capture needs in 1,000,000 steps; the next thing to try is to start the network from the rule tracker (imitation) and then train |
+
+The agent's expectation, written so it can be checked: neither passes; both end at capture <= 0.5.
+
+Limits known now: one setup (default SAC, 256,256, default reward, 1,000,000 steps, from scratch); the policy acts on every step and only the window's steps use its output, so most of the replay buffer holds actions that had no effect; the observation does not say whether the window is open.
+
+## Verdict
+
+(not measured yet)

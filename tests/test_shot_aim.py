@@ -5,7 +5,7 @@ import pytest
 
 from flytracker.env import OBS, EnvConfig, FlyChaseEnv
 from flytracker.players import ShotAimPlayer, baseline_player
-from flytracker.wrappers import ShotAim, make_env, shot_tracker, shot_turn
+from flytracker.wrappers import ShotAim, Takeover, make_env, shot_tracker, shot_turn
 
 
 class Fixed:
@@ -104,3 +104,68 @@ def test_shot_base_refuses_other_action_options():
     cfg = EnvConfig()
     with pytest.raises(ValueError):
         make_env(cfg, shot_base=baseline_player(cfg), shot_scale=0.1, control="accel")
+
+
+def test_takeover_covers_start_to_start_plus_steps_after_a_firing():
+    t = Takeover(3, 5)
+    got = [t.step(i == 0) for i in range(12)]
+    assert got == [False] * 3 + [True] * 5 + [False] * 4
+
+
+def test_takeover_is_extended_by_a_firing_inside_it():
+    t = Takeover(3, 5)
+    got = [t.step(i in (0, 6)) for i in range(16)]  # the second firing is inside the first window: 6 + 3 + 5 = 14
+    assert got == [False] * 3 + [True] * 11 + [False] * 2
+    t.reset()
+    assert [t.step(False) for _ in range(4)] == [False] * 4
+
+
+def test_in_a_takeover_step_the_turn_is_the_policy_action():
+    cfg = EnvConfig()
+    o = visible_obs(shot=0.0)
+    a = shot_turn(o, [0.3, -0.2, -1.0], [0.7, -2.0], shot_tracker(cfg), 0.0, own=True)
+    assert np.allclose(a, [0.7, -1.0, -1.0])
+    o[OBS["visible"]] = 0.0
+    assert np.allclose(shot_turn(o, [0.3, -0.2, -1.0], [0.7, -0.5], shot_tracker(cfg), 0.0, own=True), [0.3, -0.2, -1.0])
+
+
+def test_takeover_wrapper_and_player_play_the_same_episode():
+    cfg = EnvConfig()
+    actions = np.random.default_rng(1).uniform(-1, 1, size=(600, 2))
+
+    class Replay:
+        def __init__(self):
+            self.i = 0
+
+        def predict(self, obs, deterministic=True):
+            self.i += 1
+            return actions[self.i - 1], None
+
+    env = make_env(cfg, shot_base=baseline_player(cfg), shot_takeover=(3, 15))
+    obs, _ = env.reset(seed=3)
+    rewards_a, done, i = [], False, 0
+    while not done:
+        obs, r, term, trunc, _ = env.step(actions[i])
+        rewards_a.append(r)
+        i += 1
+        done = term or trunc
+
+    raw = FlyChaseEnv(cfg)
+    player = ShotAimPlayer(Replay(), baseline_player(cfg), shot_tracker(cfg), takeover=(3, 15))
+    player.reset()
+    obs, _ = raw.reset(seed=3)
+    rewards_b, done = [], False
+    while not done:
+        obs, r, term, trunc, _ = raw.step(player.act(obs))
+        rewards_b.append(r)
+        done = term or trunc
+    assert rewards_a == rewards_b
+
+    plain = make_env(cfg, shot_base=baseline_player(cfg), shot_scale=0.0)
+    obs, _ = plain.reset(seed=3)
+    rewards_c, done = [], False
+    while not done:
+        obs, r, term, trunc, _ = plain.step(np.zeros(2))
+        rewards_c.append(r)
+        done = term or trunc
+    assert rewards_a != rewards_c  # the takeover changed the episode

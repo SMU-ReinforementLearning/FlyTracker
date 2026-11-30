@@ -26,7 +26,7 @@ import numpy as np
 from .baseline import RuleAimer
 from .aimer import ACTION_DIM
 from .env import ENV_VERSION, OBS, EnvConfig
-from .wrappers import CONTROLS, DISCRETE_ACTIONS, FIRE_PRIORS, FIRES, accel_gain, accel_to_rate, fire_decision, shot_tracker, shot_turn
+from .wrappers import CONTROLS, DISCRETE_ACTIONS, FIRE_PRIORS, FIRES, accel_gain, accel_to_rate, fire_decision, shot_tracker, shot_turn, takeover_now, Takeover
 
 SIDES = ("aimer", "fly")
 RULE_SPECS = {"aimer": "baseline", "fly": "rule"}
@@ -133,15 +133,20 @@ class ShotAimPlayer:
     """조준과 발사는 고정한 조준기 player 가 하고 쏘는 동안의 조준만 정책이 고치는 조준기 (wrappers.ShotAim 으로 학습한 모델).
 
     policy 가 None 이면 보정이 0 이다. 쏘는 동안 기준선의 추적으로 조준한다.
+    takeover 를 (start, steps) 로 주면 그 구간(wrappers.Takeover)에서는 정책의 행동이 돌리는 행동 그대로다.
     """
 
-    def __init__(self, policy, base: PolicyPlayer, tracker: RuleAimer, frame_stack: int = 1, scale: float = 0.0):
+    def __init__(self, policy, base: PolicyPlayer, tracker: RuleAimer, frame_stack: int = 1, scale: float = 0.0,
+                 takeover: tuple[int, int] | None = None):
         self.policy, self.base, self.tracker, self.frame_stack, self.scale = policy, base, tracker, frame_stack, scale
+        self.takeover = Takeover(*takeover) if takeover else None
         self._stack: deque | None = None
 
     def reset(self) -> None:
         self._stack = None
         self.base.reset()
+        if self.takeover:
+            self.takeover.reset()
 
     def act(self, obs) -> np.ndarray:
         correction = np.zeros(2)
@@ -154,7 +159,8 @@ class ShotAimPlayer:
                     self._stack.append(x)
                 x = np.stack(self._stack)
             correction, _ = self.policy.predict(x, deterministic=True)
-        return shot_turn(obs, self.base.act(obs), correction, self.tracker, self.scale)
+        a = self.base.act(obs)
+        return shot_turn(obs, a, correction, self.tracker, self.scale, own=takeover_now(self.takeover, obs, a))
 
 
 @dataclass
@@ -238,7 +244,8 @@ def load_opponent(spec: str, side: str, config: EnvConfig) -> Opponent:
         if base.fire != "rule":
             raise ValueError(f"{spec}: 바탕 모델은 쏘는 것을 규칙에 맡긴 모델이어야 한다")
         player = ShotAimPlayer(model, base.player, shot_tracker(config), frame_stack=int(algo.get("frameStack", 1)),
-                               scale=float(algo.get("shotScale", 0.0)))
+                               scale=float(algo.get("shotScale", 0.0)),
+                               takeover=tuple(algo["shotTakeover"]) if algo.get("shotTakeover") else None)
         return Opponent(player, label + "+shot", version, fire="rule")
     assist = float(algo.get("assist", 0.0))
     player = PolicyPlayer(

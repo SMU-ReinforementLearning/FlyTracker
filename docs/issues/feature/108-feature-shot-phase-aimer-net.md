@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-11-30 — NEW GATE `gate-takeover.md`: the user asked for a network that alone aims from 3 steps after firing (the first gate was a narrower thing, the agent's own reading). Candidates `take5` (window 3,5) and `take15` (3,15), 3 seeds, 1,000,000 steps, from scratch. New untrained baseline v2 + flee-rule 0.960 / 3.732 s on the gate seeds (v2 + shot-rule 0.915 / 4.233 s), confirmation on seeds 50000-50199 declared and not yet measured. Next: rent an instance, `bash runs/_ops108/up2.sh`, watch with `runs/_ops108/wait2.sh`, fetch with `runs/_ops108/fetch2.sh`, destroy the instance after FETCHED.
+
 2026-11-30 — FOLLOW-UP MEASURED: on seeds 40000-40199 `shot005` 0.915 / 4.230 s against v2 + shot-rule 0.913 / 4.234 s, P 0.559 on capture; not distinguished, the verdict stands (`gate.md`, "Result of the follow-up").
 
 2026-11-29 23:40 UTC — MEASURED, nothing adopted: no learned correction beats the rule tracker during the shot (`gate.md`, Verdict). `shot005` equals the baseline, `shot010` and `shot020` are worse. Models in `runs/g108/` (gitignored, only in this worktree), downloads in `runs/_download108/`. The instance is destroyed; entries below that say RUNNING or tell to destroy it are done. Open: the user's question whether the 256,256 network is too small (a 512,512,512 candidate was proposed and not started; it needs a new gate entry before it is measured), and what to do with v2 + shot-rule itself (it is confirmed better than v2; README, viewer data and `published/issues/108.json` are not written).
@@ -140,6 +142,20 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 - `runs/_ops108/confirm2.sh`: `measure_v7.py --seed 40000` for the three models, `measure_v7.py mean`, `paired_bootstrap.py` on `capture` and `time`; baseline hash checked.
 #### Notes
 - Not reviewed by a second reader.
+
+### feat: 발사 3 step 뒤부터 네트워크가 혼자 조준하는 구간 넣기 (#108)
+> why: the user asked for a network that aims at the fleeing fly; the first gate tested a small correction to the rule instead
+#### Scope
+- `flytracker/wrappers.py` (`Takeover`, `takeover_now`, `shot_turn(own=)`, `ShotAim(takeover=)`, `make_env(shot_takeover=)`), `flytracker/players.py` (`ShotAimPlayer(takeover=)`, `algo.shotTakeover`), `scripts/train.py` (`--shot-takeover START,STEPS`), `tests/test_shot_aim.py` (4 new tests), `measure_takeover.py`, `shot_use.py` (takeover steps), `gate-takeover.md`, `gate/v2-flee-rule.csv` and its three model files.
+#### Changes
+- From START steps after the firing step, for STEPS steps, the policy's output is the turn itself while the fly is visible. Runs without `shotTakeover` behave as before.
+- New untrained baseline v2 + flee-rule (rule tracker through steps 3-17 after firing): 0.960 / 3.732 s on the gate seeds, to be confirmed on seeds 50000-50199.
+#### Verification
+- Whole suite: 297 passed, 1 skipped, 1 failed (`test_viewer_attitude`, needs `viewer/node_modules`, unrelated; same as before this change).
+- `runs/_ops108/smoke2.sh`: 3,000-step training with `--shot-takeover 3,15`, `config.json` holds `shotTakeover`, `measure_v7.py` and `shot_use.py` load the model; `--shot-takeover` without `--shot-base` is refused.
+- `runs/_ops108/calib2.sh`: rule in window `3,5` reproduces the calibration of `gate.md` (0.92, 0.93, 0.96).
+#### Notes
+- Committed on the user's order to launch the training while they are away ("학습 인스턴스 빌려서 걸어놔"); not reviewed by a second reader. The help text of `--shot-takeover` is Korean like the other options.
 
 ## Management Notes
 ### Follow-up Candidates
