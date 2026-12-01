@@ -62,7 +62,8 @@
      Details live in the doc's "Current State" block, never here.
      Remove the line as the last commit on the branch before merge — a protected
      branch cannot be edited afterwards (git-rules.md, post-PR cleanup gate). -->
-- `79-feature-viewer-measured-results-picked-episodes` — `docs/issues/feature/79-feature-viewer-measured-results-picked-episodes.md` — viewer에 seed 200개 측정 결과를 올리고 재생할 에피소드를 기준으로 고르기
+- `103-feature-aimer-v2-finetune-env7` — `docs/issues/feature/103-feature-aimer-v2-finetune-env7.md` — 조준기 v2를 환경 버전 7에서 fine-tuning하기
+- `108-feature-shot-phase-aimer-net` — `docs/issues/feature/108-feature-shot-phase-aimer-net.md` — 쏘는 동안만 조준을 맡는 네트워크를 학습해 조준기 v2에 붙이기
 
 ## Environment (repo slot)
 

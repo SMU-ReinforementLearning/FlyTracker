@@ -1,0 +1,21 @@
+{
+  "run": "shot020-s2",
+  "scale": 0.02,
+  "episodes": 200,
+  "seeds": [
+    20000,
+    20199
+  ],
+  "capture": 0.64,
+  "shot_steps": 23763,
+  "mean_abs": 0.3416287316189608,
+  "mean_abs_yaw_pitch": [
+    0.3494,
+    0.3339
+  ],
+  "mean_signed_yaw_pitch": [
+    -0.0854,
+    -0.0077
+  ],
+  "share_at_bound": 0.004986744097967428
+}

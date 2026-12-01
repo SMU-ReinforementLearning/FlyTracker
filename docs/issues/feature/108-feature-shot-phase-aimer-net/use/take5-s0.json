@@ -1,0 +1,21 @@
+{
+  "run": "take5-s0",
+  "scale": 0.0,
+  "episodes": 100,
+  "seeds": [
+    20000,
+    20099
+  ],
+  "capture": 0.0,
+  "shot_steps": 10859,
+  "mean_abs": 0.48473010271806855,
+  "mean_abs_yaw_pitch": [
+    0.4515,
+    0.5179
+  ],
+  "mean_signed_yaw_pitch": [
+    -0.0246,
+    0.0777
+  ],
+  "share_at_bound": 0.007551339902385119
+}

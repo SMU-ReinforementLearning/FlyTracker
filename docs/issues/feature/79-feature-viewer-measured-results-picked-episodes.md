@@ -4,7 +4,7 @@
 - Issue: #79
 - Branch: `79-feature-viewer-measured-results-picked-episodes`
 - Umbrella: (none)
-- Status: in progress
+- Status: done
 
 ## Summary
 A published run can now carry the results measured over many seeds (numbers only) and a few episodes picked from them by a fixed rule, and the viewer reads its capture rate from the measured results. Before, the viewer showed the first three seeds of each run and computed the capture rate from those three, so the rate could only be 0, 33, 67 or 100 % while the numbers the team compares (200 seeds) lived in CSV files the viewer never read.
@@ -35,9 +35,11 @@ A published run can now carry the results measured over many seeds (numbers only
 - [x] Picked episodes on the four rule-fly runs, each equal to its measured row (test).
 - [x] Sidebar and run panel read the measured rate; the picked group shows reasons and no capture count.
 - [x] `pytest` and `npm run build` pass.
-- [ ] User approved the screen and the pick rule.
+- [x] User approved the screen and the pick rule. (2026-12-01: the user ordered the merge of the open branches and chose this one; the screen and the pick rule were not discussed separately)
 
 ## Current State
+2026-12-01. DONE. Committed as 456798c, origin/main merged in (six conflicts), pointer removed, PR opened and merged on the user's order. The paragraph below is the state before the commit. The note about the #72 worktree still holds: the three SAC models needed to re-record picks are only there.
+
 Implemented and captured, nothing committed. Waiting for the user's review (Pre-Commit Review Gate). Preview: `npm run build --prefix viewer`, then `npx vite preview --port 4979` in `viewer/`; a run with picks: `/?run=2026-11-18_000018_rule-sac-beam-assist-s1&tag=picked&ep=4`. The three SAC models needed to re-record picks are in the #72 worktree (`../FlyTracker-72/runs/2026-11-15_151701_sac-beam-assist-s{0,1,2}`), which is not in the repository: do not remove that worktree before copying them.
 
 ## Work Log
@@ -69,6 +71,30 @@ Everything in this issue in one commit, the seed (this document, the registry ro
 #### Notes
 - Episode sizes told to the user earlier ("0.9 to 2.9 MB each") were wrong for ordinary episodes: rule-fly episodes are 15 to 90 KB; only neural-fly (about 0.9 MB) and free-flight (2.7 MB) episodes are that large. All 1,238 published episodes total 87 MB.
 - `--aimer` must be the folder whose name is in the run's `algo.model`; the check compares the whole `algo` block.
+
+### merge: main을 #79 branch에 합치고 pointer 지우기 (#79)
+> why: the branch was 19 commits behind main (up to PR #112); the user ordered the merge
+#### Scope
+- Merge commit. Conflicts: `AGENTS.md` (this branch's pointer removed), `docs/issues/README.md` (row done), `ui-text.glossary.md` (both sides kept), `README.md` (실행 패널: main's paragraph on the combination kept, this branch's sentences on the measured block and the picked group added), `viewer/src/components/Sidebar/Sidebar.jsx`, `viewer/src/components/RunPanel/RunPanel.jsx`.
+#### Changes
+- Sidebar: main's `RunRow` (combination letter, seed name, hover text) with the rate from `runRate(run)` instead of the last checkpoint.
+- Run panel: main's combination block first, then the measured block where a measurement exists, else the checkpoint stats.
+- The run meta line of this branch's old `RunRow` (algorithm and author under the name) is gone with main's row; main shows them on hover.
+#### Verification
+- `python -m pytest -q` on the merged tree: 308 passed, 1 skipped.
+- `npm run build --prefix viewer`: built. `dist/runs/index.json`: 123 runs, 12 with `measured`; `rule-sac-beam-assist-s1` 193/200, mean time 3.3562, misfires 0.89, checkpoints `step_1000000` only (the `picked` tag is skipped).
+- ui-evidence on the built site (`vite preview`, port 4979), commit 456798c plus the uncommitted merge, Chrome 158, serve check: title `FlyTracker` and an `aside` present:
+
+| page | viewport | overflow | probes | console |
+| --- | --- | --- | --- | --- |
+| /?run=2026-11-18_000018_rule-sac-beam-assist-s1&tag=picked&ep=4 | 1600x900 | none | panel text: 실험 B, 초파리 규칙 초파리 v0, 조준기 학습한 조준기 v1 (모델 #51 실험 B, 학습 seed 1), 환경 버전 6, 기록 평가; "에피소드 200개 측정" 97% / 3.1초 / 0.89발; "1,000,000 step 3 / 3"; "고른 에피소드 5개" with 가장 빠름 포획 1.2초, 가운데 포획 2.7초, 가장 느림 포획 9.6초, 놓침 시간 초과, 오발 최다 시간 초과 | favicon 404, THREE.Clock deprecation warnings |
+| same | 390x844 (mobile, dpr 2) | none | same | THREE.Clock warnings only |
+
+  Captures in `.ui-evidence/run-merged/` (gitignored). Both were looked at: the combination block sits above the measured block, the picked rows show their reasons, the missed episode is selected.
+- Not verified: the sidebar rate with the #72 group open (not captured); lint; light colour scheme; the measured block on a neural-fly run.
+#### Notes
+- Runs published after #79 was written (#88, #91, #101) have no `measured.json`; their sidebar rate still comes from the last checkpoint.
+- Not reviewed by a second reader.
 
 ## Management Notes
 ### Follow-up Candidates
