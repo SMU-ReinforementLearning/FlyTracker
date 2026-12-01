@@ -4,7 +4,7 @@
 - Issue: #85
 - Branch: `85-chore-sac-alone-near-miss-diagnosis`
 - Umbrella: (none)
-- Status: in progress
+- Status: done
 
 ## Summary
 Measure why the #51 SAC aimers that steer alone (`sac-beam`, `sac-angle`) fail under the laser rule, using the saved models and no training. #51 rejected them on capture counts (21/600 and 3/600) and did not look further. A first look at the 9 published episodes of `sac-beam` (2026-11-25) showed the policy finds the fly, keeps it visible 76-97 % of the time and sits at a median 2.3-4.6 mm from the beam, but stays inside 1.25 mm for 0.04-0.08 s where 0.15 s is needed. The user (2026-11-25): the log-distance reward was already in place, so this should be diagnosed, not just rejected.
@@ -32,14 +32,16 @@ Measurements:
 - The neural fly.
 
 ## Done Criteria
-- [ ] Measurement script and raw per-episode rows committed; re-run commands written down. (written 2026-11-25 21:00; not committed yet)
+- [x] Measurement script and raw per-episode rows committed; re-run commands written down. (committed 2026-11-25)
 - [x] Sanity check: counterfactual capture at 1.25 mm / 0.15 s compared with #51's gate files. (2026-11-25 21:00)
 - [x] Each of the three explanations answered with numbers, or stated as not separable. (2026-11-25 21:10)
 - [x] Result note in Korean; Current State updated. (2026-11-25 21:20)
 - [x] `uv run pytest -q` still passes (no package code is meant to change). (2026-11-25 21:20, 220 passed)
-- [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
+- [x] PR merged; `AGENTS.md` pointer removed in the branch's last commit. (pointer removed 2026-12-01 in the merge of main; PR opened on the user's order)
 
 ## Current State
+2026-12-01. DONE. The user ordered the merge ("지금 진행중인 거 말고 다 머지해봐", then chose #85 among the open branches). origin/main merged into the branch, pointer removed, registry row set to done. The diagnosis below is unchanged since 2026-11-25; the code it describes (#51 models) has not changed, later aimers (#88 on) are not covered.
+
 2026-11-25 21:20. Measured and written up; nothing committed yet (waiting at the review gate). Result note (Korean): `85-chore-sac-alone-near-miss-diagnosis/result.md`. Tables: `.../data/`.
 
 Answer: `sac-beam` learned to aim. It finds the fly in 1.4-1.7 s (baseline 3.4 s), matches the fly's angular rate, and sits at a median 3.0-3.8 mm. It fails because its rate command scatters by about ±25 °/s at any given aim error and reverses the error's direction on 84-88 % of steps (jitter), not because it lags (mean lag 0.2-0.3 mm, 0.5 ms). Scored with a 3 mm radius the same trajectories capture 158-185 of 200; with 5 mm, 192-196 in 2.4-3.0 s against the baseline's 4.8 s. Training saw almost no captures (`rollout/ep_len_mean` 500 throughout). Of the three explanations: precision yes (as scatter, not resolution), residual lag / offset no, no captures in training yes. Why the output scatters was not measured; it needs training.
@@ -95,6 +97,17 @@ Management doc, registry row, `AGENTS.md` pointer.
 - No cold-reader pass.
 - `fire_timing.py` uses the true beam distance, the rule an estimate from the observation; the traces were recorded with the fire action held off, so they give "would a shot fired here hit" for every instant, not what the rule did.
 - The reading of why the output scatters (exploration noise, no capture signal) is an interpretation and is labelled so in the note.
+
+### merge: main을 #85 branch에 합치고 pointer 지우기 (#85)
+> why: the user ordered the merge of the finished branches
+#### Scope
+- `AGENTS.md` (pointer line of #85 removed), `docs/issues/README.md` (row done), this document.
+#### Changes
+- No measurement or script changed.
+#### Verification
+- Conflicts were only the pointer slot and the registry table; both resolved by keeping main's lines.
+#### Notes
+- The whole test suite was not rerun for this merge: the branch adds only files under `docs/issues/chore/85-.../`.
 
 ## Management Notes
 ### Follow-up Candidates

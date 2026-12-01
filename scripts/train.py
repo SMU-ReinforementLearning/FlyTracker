@@ -13,10 +13,14 @@ DQN 은 조준기 쪽에서만 쓰고 이산 행동 6개로 학습한다. 나머
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
+import shutil
+from pathlib import Path
 from typing import Callable
 
 import gymnasium as gym
+import torch
 from _common import add_env_args, config_from_args, run_episode, summarize
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.monitor import Monitor
@@ -24,6 +28,7 @@ from stable_baselines3.common.monitor import Monitor
 from flytracker import EpisodeRecorder, RunStore, load_opponent, make_env, make_fly_env
 from flytracker.players import RULE_SPECS, SIDES, algo_classes
 from flytracker.record import Run
+from flytracker.wrappers import CONTROLS, FIRE_PRIORS, FIRES
 
 ALGOS = algo_classes()
 
@@ -89,6 +94,65 @@ def main() -> None:
         help="0 보다 크면 조준기 정책의 행동에 기준선의 추적을 더한다. 보이는 동안 환경에 들어가는 행동은 "
         "추적 행동 + 이 값 × 정책 행동이다. 조준기 쪽 연속 행동에서만 쓴다",
     )
+    p.add_argument(
+        "--control",
+        choices=CONTROLS,
+        default="rate",
+        help="조준기 정책의 돌리는 행동이 뜻하는 것. rate 는 각속도, accel 은 각가속도(행동 0 이면 지금 속도로 계속 돈다). "
+        "조준기 쪽 연속 행동에서만 쓴다",
+    )
+    p.add_argument(
+        "--fire",
+        choices=FIRES,
+        default="policy",
+        help="쏠지를 누가 정하나. policy 는 정책, rule 은 기준선의 규칙(정책은 돌리는 두 값만 낸다). 조준기 쪽 연속 행동에서만 쓴다",
+    )
+    p.add_argument(
+        "--aim",
+        default=None,
+        help="조준을 맡길 조준기 실행 폴더(쏘는 것을 규칙에 맡긴 모델). 주면 조준은 그 모델이 하고 정책은 쏠지만 학습한다. "
+        "조준 모델은 새 실행 폴더의 aim/ 에 복사한다",
+    )
+    p.add_argument(
+        "--fire-prior",
+        choices=FIRE_PRIORS,
+        default="none",
+        help="--aim 과 함께 쓴다. rule 이면 정책의 값에 규칙의 판단을 ±0.5 로 더해서, 값이 0 일 때 규칙과 똑같이 쏜다",
+    )
+    p.add_argument(
+        "--init-from",
+        default=None,
+        help="이어서 학습할 실행 폴더나 모델 파일(.zip). 주면 새 모델을 만들지 않고 그 모델의 network, optimizer, "
+        "entropy 계수에서 시작한다. replay buffer 는 비어 있고 step 은 0 부터 센다. 관측과 행동의 모양이 같아야 한다",
+    )
+    p.add_argument(
+        "--init-warmup",
+        type=int,
+        default=0,
+        help="--init-from 과 함께 쓴다. 처음 이 step 동안은 불러온 정책의 행동으로 replay buffer 만 채우고 network 는 "
+        "고치지 않는다. 0 이면 알고리즘의 기본대로 무작위 행동 100 step 뒤부터 고친다. off-policy 알고리즘(sac, td3, dqn)에서만 쓴다",
+    )
+    p.add_argument(
+        "--init-critic-steps",
+        type=int,
+        default=0,
+        help="--init-warmup 과 함께 sac 에서 쓴다. warm-up 이 끝난 뒤 이 step 동안은 critic 만 고치고 actor 와 entropy 계수는 "
+        "그대로 둔다. 불러온 critic 은 다른 환경이나 다른 할인율의 값을 담고 있어서, 새 값에 맞춰진 뒤에 actor 를 고치게 한다",
+    )
+    p.add_argument("--gamma", type=float, default=None, help="할인율. 주지 않으면 알고리즘의 기본값(0.99)이나 불러온 모델의 값을 쓴다")
+    p.add_argument(
+        "--critic-target",
+        choices=("min", "mean"),
+        default="min",
+        help="sac 에서 다음 상태의 값을 두 critic 에서 어떻게 잡나. min 은 작은 쪽(SAC 의 원래 방식), mean 은 두 값의 평균",
+    )
+    p.add_argument(
+        "--target-entropy",
+        type=float,
+        default=None,
+        help="sac 의 entropy 목표. 주지 않으면 SB3 의 기본값(-행동 차원 수)이나 불러온 모델의 값을 쓴다. "
+        "낮출수록 학습 중 행동에 섞이는 noise 가 작아진다",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -103,15 +167,26 @@ def main() -> None:
     action_mode = "discrete" if args.algo == "dqn" else "continuous"
     if args.assist > 0 and (args.side != "aimer" or action_mode != "continuous"):
         p.error("--assist 는 조준기 쪽 연속 행동에서만 쓴다")
+    if (args.control != "rate" or args.fire != "policy") and (args.side != "aimer" or action_mode != "continuous"):
+        p.error("--control accel 과 --fire rule 은 조준기 쪽 연속 행동에서만 쓴다")
+    if args.aim and (args.side != "aimer" or action_mode != "continuous" or args.assist > 0 or args.control != "rate" or args.fire != "policy"):
+        p.error("--aim 은 조준기 쪽 연속 행동에서, --assist, --control, --fire 없이 쓴다")
+    if args.fire_prior != "none" and not args.aim:
+        p.error("--fire-prior 는 --aim 과 함께 쓴다")
+    # 학습 환경과 평가 환경이 조준 모델의 상태를 나누지 않게 따로 불러온다
+    aims = [load_opponent(args.aim, "aimer", cfg) for _ in range(2)] if args.aim else [None, None]
+    if args.aim and aims[0].fire != "rule":
+        p.error("--aim 은 쏘는 것을 규칙에 맡긴 조준기 모델이어야 한다")
     other = "fly" if args.side == "aimer" else "aimer"
     spec = args.opponent or RULE_SPECS[other]
     # 학습 환경과 평가 환경이 상대의 상태(frame stack, 기준선의 탐색 상태)를 나누지 않게 따로 불러온다
     train_opponent = load_opponent(spec, other, cfg)
     eval_opponent = load_opponent(spec, other, cfg)
 
-    def build_env(opponent) -> gym.Env:
+    def build_env(opponent, aim=None) -> gym.Env:
         if args.side == "aimer":
-            return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist)
+            return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist,
+                            control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior)
         return make_fly_env(cfg, aimer=opponent.player, frame_stack=args.frame_stack)
 
     name = args.name or (args.algo if args.side == "aimer" else f"fly-{args.algo}")
@@ -121,17 +196,119 @@ def main() -> None:
         "seed": args.seed,
         "frameStack": args.frame_stack,
         "assist": args.assist,
+        "control": args.control,
+        "fire": args.fire,
         "side": args.side,
         "opponent": train_opponent.label,
     }
-    run = RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
+    if args.aim:
+        algo_cfg.update(aim=aims[0].label, firePrior=args.fire_prior)
+    init_zip = None
+    if args.init_from:
+        src = Path(args.init_from)
+        init_zip = src / "model.zip" if src.is_dir() else src
+        if not init_zip.is_file():
+            p.error(f"--init-from 에서 모델을 찾지 못했다: {init_zip}")
+        # 경로는 적지 않는다. 실행 이름과 모델 파일의 sha256 만 남긴다
+        init_name = src.name if src.is_dir() else f"{src.parent.parent.name}/{src.stem}"
+        algo_cfg["initFrom"] = {"run": init_name, "modelSha256": hashlib.sha256(init_zip.read_bytes()).hexdigest()}
+        if args.init_warmup:
+            algo_cfg["initFrom"]["warmupSteps"] = args.init_warmup
+        if args.init_critic_steps:
+            algo_cfg["initFrom"]["criticOnlySteps"] = args.init_critic_steps
+    if args.init_warmup and (not args.init_from or args.algo == "ppo"):
+        p.error("--init-warmup 은 --init-from 과 함께, off-policy 알고리즘에서만 쓴다")
+    if args.init_critic_steps and (not args.init_warmup or args.algo != "sac"):
+        p.error("--init-critic-steps 는 --init-warmup 과 함께, sac 에서만 쓴다")
+    if args.gamma is not None:
+        algo_cfg["gamma"] = args.gamma
+    if args.critic_target != "min":
+        if args.algo != "sac":
+            p.error("--critic-target mean 은 sac 에서만 쓴다")
+        algo_cfg["criticTarget"] = args.critic_target
+    if args.target_entropy is not None:
+        if args.algo != "sac":
+            p.error("--target-entropy 는 sac 에서만 쓴다")
+        algo_cfg["targetEntropy"] = args.target_entropy
+    run =RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
+    if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
+        src = Path(args.aim)
+        (run.dir / "aim").mkdir()
+        for f in ("model.zip", "config.json"):
+            shutil.copy2(src / f, run.dir / "aim" / f)
 
-    env = Monitor(build_env(train_opponent))
+    env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
-    model = ALGOS[args.algo]("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0)
+    algo_class = ALGOS[args.algo]
+    if args.critic_target == "mean":
+        # SAC 는 다음 상태의 값을 두 critic 중 작은 쪽으로 잡는다. 환경 버전 7 에서는 이 때문에 포획하는 정책의 값이
+        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 두 값의 평균을 내는 것으로 바꿔 끼운다.
+        class MeanOfCritics(torch.nn.Module):
+            def __init__(self, inner):
+                super().__init__()
+                self.inner = inner
+
+            def forward(self, obs, actions):
+                q = torch.cat(self.inner(obs, actions), dim=1).mean(dim=1, keepdim=True)
+                return q, q
+
+        class MeanTarget(algo_class):
+            def train(self, gradient_steps, batch_size=64):
+                real = self.critic_target
+                self.critic_target = MeanOfCritics(real)
+                try:
+                    return super().train(gradient_steps, batch_size)
+                finally:
+                    self.critic_target = real
+
+        algo_class = MeanTarget
+    if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
+        if args.init_warmup:
+            # SB3 는 learning_starts 전에는 무작위 행동을 쓰고 network 를 고치지 않는다. 고치지 않는 것은 그대로 두고,
+            # 행동만 불러온 정책에서 뽑게 한다. 빈 buffer 로 바로 고치기 시작하면 불러온 정책이 곧 망가진다(#103).
+            # 저장한 모델 파일에는 class 가 들어가지 않으므로 원래 class 로 다시 불러올 수 있다.
+            critic_only_until = args.init_warmup + args.init_critic_steps
+
+            class NoStep(torch.optim.SGD):
+                """고치지 않는 optimizer. critic 만 고치는 동안 actor 와 entropy 계수의 optimizer 자리에 둔다."""
+
+                def step(self, closure=None):
+                    return None
+
+            class WarmStart(algo_class):
+                def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
+                    return super()._sample_action(0, action_noise, n_envs)
+
+                def train(self, gradient_steps, batch_size=64):
+                    if self.num_timesteps > critic_only_until:
+                        return super().train(gradient_steps, batch_size)
+                    # 저장할 때는 늘 원래 optimizer 가 들어 있도록, 고치는 동안에만 바꿔 끼운다
+                    real = self.actor.optimizer, self.ent_coef_optimizer
+                    self.actor.optimizer = NoStep(self.actor.parameters(), lr=1.0)
+                    if real[1] is not None:
+                        self.ent_coef_optimizer = NoStep([self.log_ent_coef], lr=1.0)
+                    try:
+                        return super().train(gradient_steps, batch_size)
+                    finally:
+                        self.actor.optimizer, self.ent_coef_optimizer = real
+
+            algo_class = WarmStart
+        model = algo_class.load(init_zip, env=env, device=args.device, tensorboard_log=tb_dir, verbose=0)
+        model.set_random_seed(args.seed)
+        if args.init_warmup:
+            model.learning_starts = args.init_warmup
+        if args.gamma is not None:
+            model.gamma = args.gamma
+        if args.target_entropy is not None:
+            model.target_entropy = args.target_entropy
+    else:
+        kwargs = {} if args.gamma is None else {"gamma": args.gamma}
+        if args.target_entropy is not None:
+            kwargs["target_entropy"] = args.target_entropy
+        model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
-        run, lambda: build_env(eval_opponent), meta, args.eval_every, args.eval_episodes, args.eval_seed
+        run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
     )
     model.learn(total_timesteps=args.steps, callback=callback, tb_log_name=args.algo)
     model.save(run.dir / "model")

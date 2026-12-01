@@ -32,6 +32,7 @@ One row per management document, added in the same commit that creates the doc.
 | #51 | docs/issues/feature/51-feature-sac-laser-training.md | done | 레이저 명중 조건에서 SAC로 조준기 다시 학습하기 |
 | #54 | docs/issues/fix/54-fix-run-created-at-kst.md | done | #51 실행의 만든 시각을 한국 시각으로 고치기 |
 | #57 | docs/issues/docs/57-docs-readme-neural-fly-sources.md | done | README에 신경 초파리 출처 적기 |
+| #59 | docs/issues/feature/59-feature-neural-fly-learning.md | done | 실측 보정과 신경 초파리 순차 학습 및 viewer 재생 기록 |
 | #61 | docs/issues/chore/61-chore-neural-fly-sac-episodes.md | done | 신경망 초파리와 SAC 조준기 대결 에피소드 올리기 |
 | #62 | docs/issues/feature/62-feature-issue-page-owner-split-provenance.md | done | issue 화면을 초파리, 조준기, 환경으로 나누고 항목마다 바꾼 issue 보여 주기 |
 | #64 | docs/issues/feature/64-feature-bundled-neural-flight.md | in progress | 신경 비행 코드와 자료를 저장소에 포함 |
@@ -43,4 +44,14 @@ One row per management document, added in the same commit that creates the doc.
 | #77 | docs/issues/feature/77-feature-issue-lineage-map.md | done | viewer 첫 화면에 issue 계보 넣고 사이드바 실행을 조건으로 묶기 |
 | #80 | docs/issues/feature/80-feature-lineage-version-change-visibility.md | done | 계보에서 버전과 변경점이 한눈에 보이게 하기 |
 | #81 | docs/issues/feature/81-feature-sidebar-lane-sections.md | done | 사이드바의 issue 묶음을 초파리, 조준기, 환경으로 나누기 |
-| #85 | docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis.md | in progress | 정책 혼자 조종한 SAC 조준기가 빔 2~5 mm에서 멈추는 원인 재기 |
+| #82 | docs/issues/docs/82-docs-aimer-history.md | done | 조준기 변천사 문서로 정리하기 |
+| #88 | docs/issues/feature/88-feature-aimer-accel-action-sac-fire.md | in progress | 조준기 행동을 각가속도로 바꾸고 SAC로 조준과 발사 학습하기 |
+| #91 | docs/issues/feature/91-feature-fly-laser-startle-misfire-kinds.md | done | 레이저에 맞은 초파리가 놀라게 하고 오발을 종류별로 세기 |
+| #92 | docs/issues/feature/92-feature-viewer-combination-table.md | done | viewer에서 실행의 초파리, 조준기, 환경 조합을 표로 보여 주기 |
+| #94 | docs/issues/feature/94-feature-publish-training-runs-mark-eval.md | done | 각가속도 조준기(#88)의 학습 실행 15개를 올리고 viewer에서 학습 실행과 평가 실행 구분하기 |
+| #95 | docs/issues/feature/95-feature-viewer-draw-shots-and-hits.md | done | viewer에서 레이저를 쏘는 발과 명중을 조준선과 다르게 그리기 |
+| #96 | docs/issues/feature/96-feature-viewer-minimal-scrollbar.md | done | viewer 스크롤바를 브라우저 기본 모양 대신 가늘고 옅게 그리기 |
+| #101 | docs/issues/feature/101-feature-sac-aim-fire-env7.md | in progress | 환경 버전 7에서 SAC로 조준과 발사 학습하기 |
+| #103 | docs/issues/feature/103-feature-aimer-v2-finetune-env7.md | in progress | 조준기 v2를 환경 버전 7에서 fine-tuning하기 |
+| #106 | docs/issues/docs/106-docs-env-aimer-work-summary.md | done | 환경 구축과 조준기 학습을 쉬운 말로 정리한 문서 만들기 |
+| #85 | docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis.md | done | 정책 혼자 조종한 SAC 조준기가 빔 2~5 mm에서 멈추는 원인 재기 |

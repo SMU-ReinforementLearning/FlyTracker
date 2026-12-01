@@ -23,6 +23,14 @@ export const LANES = [
 // change 는 바뀐 값 하나다. { what: 무엇이, from: 전(없으면 뺀다), to: 후 }. 값이 바뀌지 않은 issue 에는 적지 않는다.
 // metric 은 그 issue 에서 잰 수치다. result 에 있는 숫자만 옮긴다. 포획 5/200 은 에피소드 200개 가운데 5개를 포획했다는 뜻이다.
 const NODES = {
+  59: {
+    lane: 'fly',
+    also: ['aimer'],
+    parents: [31, 64, 72],
+    name: '실측 보정과 신경 학습',
+    result: '실측 자료로 비행계수를 보정하고, 학습용 조준기를 고정해 신경회로를 학습했다. 배율 후보는 바닥 보정이 늘어 채택하지 않았다.',
+  },
+
   1: {
     lane: 'environment',
     parents: [],
@@ -154,6 +162,32 @@ const NODES = {
     aimerVersion: 'v1',
     metric: '평균 3.03초 · 기준선 4.89초',
   },
+  88: {
+    lane: 'aimer',
+    parents: [72],
+    name: '정책 행동을 각가속도로',
+    result: '정책이 각가속도를 내게 하자 추적 보조 없이도 조준했다. 쏘기는 규칙에 맡겼고 평균 2.61초다. 쏘는 것까지 학습한 조건은 규칙보다 빠르지 않았다.',
+    change: { what: '정책의 돌리는 행동', from: '각속도', to: '각가속도' },
+    metric: '평균 2.61초 · 기준선 4.89초',
+  },
+  91: {
+    lane: 'environment',
+    also: ['fly', 'aimer'],
+    parents: [69, 88],
+    name: '빔에 놀라는 초파리',
+    result: '쏘는 빔이 닿으면 규칙 초파리가 달아난다. 학습한 조준기의 포획률이 97%대에서 78%와 84%로 내려갔다. 각가속도로 학습한 조준기가 v1보다 빨라서 v2로 정했다.',
+    envVersion: 7,
+    aimerVersion: 'v2',
+    change: { what: '빔이 닿은 규칙 초파리', from: '반응 없음', to: '놀라서 달아남' },
+    metric: 'v2 포획 506/600 · 평균 4.85초',
+  },
+  101: {
+    lane: 'aimer',
+    parents: [91],
+    name: '버전 7에서 처음부터 학습',
+    result: '달아나는 초파리로 처음부터 학습한 조준기는 학습 중에 포획을 거의 겪지 못해 v2보다 못했다. 쏘는 것까지 학습한 조건은 벽에 대고 쏘거나 쏘지 않았다. 조준기 v2와 규칙으로 쏘는 방식을 그대로 둔다.',
+    metric: '다시 학습 287/600 · v2 506/600',
+  },
 }
 
 /** issue 를 화면에서 부르는 이름. 계보에 없는 issue 는 GitHub 의 issue 제목으로 부른다. issue 는 { number, title } 이다. */
@@ -166,6 +200,7 @@ const laneName = (key) => LANES.find((l) => l.key === key)?.name ?? key
 
 /** '2026-11-15' 를 '11월 15일' 로. */
 const dayLabel = (iso) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
   const [, m, d] = iso.split('-').map(Number)
   return `${m}월 ${d}일`
 }
