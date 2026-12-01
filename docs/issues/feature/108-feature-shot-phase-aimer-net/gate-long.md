@@ -94,6 +94,21 @@ With the beam reaction off the candidates with gamma up to 0.7 are level (0.962 
 
 The agent's expectation: `long15-g0` at 0.85 to 0.92 and not passing, matched (0.852); `long15-g9` below 0.5, matched; "`long15-g3` level with `long15-g0`" was wrong (0.740 against 0.852).
 
-### `long15-g0-n512`
+### `long15-g0-n512` (512,512,512, gamma 0, 1,000,000 steps)
 
-(not measured yet; the three runs are still training)
+Measured 2026-12-01 on the gate seeds by the instance's script (3 runs, all DONE, no error in the logs). `runs/_ops108/fetch4.sh` printed FETCHED (sha256 of the archives, 18 models, 72 outputs, gate hashes) and CKPT COMPLETE; the gate files of the five 256,256 candidates came out identical to the ones fetched early (`git status` showed no change in them).
+
+**Does not pass.** Capture 0.668 (0.745, 0.650, 0.610), time 6.498 s. P(better than v2 + flee-rule) 0.000 on `time` and on `capture`; each model P 0.000. Beam reaction off: 0.873 / 4.878 s.
+
+- Against `focus15-g0-n512` (300,000 steps, 0.390 / 8.037 s): P 1.000 on `time` -> **longer training helped the 512 network**.
+- Against `long15-g0` (256,256, 0.852 / 4.860 s): P 0.000 on `time` and on `capture` -> **the larger network is worse at the same 1,000,000 steps**. Against aimer v2: P 0.000.
+- Training evaluations (10 episodes): first captures at 200,000 steps, 8 to 10 of 10 around 500,000 to 700,000, 5 to 9 from 750,000 on, 6, 7, 7 at the end. No rise after 500,000 steps, so "not trained to convergence" no longer explains the gap to 256,256.
+- With the beam reaction off it is also below the 256,256 candidates (0.873 against 0.973), so the larger network tracks less precisely in general, not only during the flight.
+
+The agent's expectation "ends above 0.7 and not above `long15-g0`": the first half was wrong (0.668), the second matched.
+
+### Summary of this gate
+
+Position-error training of the network after firing, with what was varied here: gamma 0 with the 256,256 network is the best setting and it had converged by about 300,000 steps (0.815 -> 0.852 capture, time not shown to differ). It is level with aimer v2 alone and 0.11 capture / 1.1 s behind the rule tracker in the same window. A larger gamma, a longer run and a larger network do not close that gap. What is left untried from the list in `gate-takeover.md`: the error plus a capture bonus, a start from an imitation of the rule tracker, a critic-free method, an observation that tells the network the fly is fleeing (the window step or the time since the beam touched it).
+
+Limits: one window, one reward shape, three seeds per setting, `shot_use.py` not run on these models, checkpoints not measured on the gate seeds (they are in `runs/_download108l/ckpt108l.tgz`, gitignored).

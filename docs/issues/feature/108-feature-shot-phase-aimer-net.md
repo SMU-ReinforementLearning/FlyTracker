@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-12-01 03:09 UTC — `gate-long.md` COMPLETE, nothing adopted by training. Best learned setting: gamma 0, 256,256 (0.852 / 4.860 s, level with v2 alone); every gamma above 0, and the 512 network, are worse; longer training does not close the gap to v2 + flee-rule (0.960 / 3.732 s). No instance is rented. Open for the user: what to try next (capture bonus, imitation start, telling the network the fly is fleeing) and whether to write up v2 + flee-rule as the next aimer (README, viewer data, `published/issues/108.json` not written). Nothing is pushed.
+
 2026-11-30 14:54 UTC — PARTLY JUDGED, instance 63308744 STILL RUNNING AND COSTING: `gate-long.md` Verdict has the five 256,256 candidates (none passes; gamma 0 best at 0.852 / 4.860 s, longer training not shown to help on time, every gamma above 0 worse). The three `long15-g0-n512` runs were at 200,000 of 1,000,000 steps at 14:24 UTC, about 50 minutes per 50,000 steps. Next: when `/root/ft108l/state/RESULTS_READY` exists, `bash runs/_ops108/fetch4.sh` until FETCHED and CKPT COMPLETE, destroy the instance, check the gate files are unchanged (`git status`), `boot2.sh long15-g0-n512:v2-flee-rule`, `boot4.sh long15-g0-n512:long15-g0 long15-g0-n512:focus15-g0-n512`, fill the last Verdict section. Nothing is pushed.
 
 2026-11-30 11:08 UTC — RUNNING on vast.ai instance 63308744 since 2026-11-30 10:57 UTC: the 18 runs of `gate-long.md` in `/root/ft108l` (script `remote_run_long.sh`, which also measures each model and packs). Status: `bash runs/_ops108/stat4.sh`. When `/root/ft108l/state/RESULTS_READY` exists: `bash runs/_ops108/fetch4.sh` repeatedly until FETCHED (resumable, 8 minutes per call; then CKPT COMPLETE for the checkpoints), only then `vastai destroy instance 63308744` and check `vastai show instances` is empty; then the bootstraps declared in `gate-long.md`, the Verdict, a commit. A session cron checks every 30 minutes and dies with the session. THE INSTANCE COSTS MONEY UNTIL DESTROYED. Nothing is pushed.
@@ -265,6 +267,19 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 #### Notes
 - The models are still only on the instance. `fetch4.sh` after RESULTS_READY brings them and must reproduce the same gate files.
 - `shot_use.py` was not run on these models.
+- Not reviewed by a second reader.
+
+### docs: 길게 학습한 512 네트워크의 판정 적고 gate-long 마무리하기 (#108)
+> why: the last three runs finished; everything was fetched and the instance destroyed
+#### Scope
+- `gate-long.md` (Verdict, 512 candidate and summary), `gate/long15-g0-n512.csv`, its per-model and beam-reaction-off files.
+#### Changes
+- `long15-g0-n512`: 0.668 / 6.498 s, does not pass; better than its 300,000-step version (P 1.000), worse than 256,256 at the same length (P 0.000).
+#### Verification
+- `runs/_ops108/fetch4.sh`: FETCHED and CKPT COMPLETE (sha256 of all four archives). `git status` after the fetch showed only the new 512 files, so the early-fetched files of the five other candidates are the final ones. `boot2.sh long15-g0-n512:v2-flee-rule`, `boot4.sh long15-g0-n512:long15-g0 long15-g0-n512:focus15-g0-n512`.
+#### Notes
+- Instance 63308744 destroyed after the fetch (about 16 h, about $4.3); `vastai show instances` listed none. The first `vastai destroy` call was aborted by its confirmation prompt and was repeated with the confirmation.
+- Models in `runs/g108l/` (gitignored, this worktree only).
 - Not reviewed by a second reader.
 
 ## Management Notes
