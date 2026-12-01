@@ -38,6 +38,8 @@ Aimer v2 (trained under environment version 6) is trained further under version 
 - [ ] PR merged; `AGENTS.md` pointer removed in the branch's last commit.
 
 ## Current State
+2026-12-01 — STILL ON HOLD, merged to main as a record. The user ordered the merge of everything but the work in progress and chose this branch among the open ones. Everything after PR #105 goes to main in a second PR: the verdicts of `gate-noise.md`, `gate-lr.md`, `gate-control.md`, `gate-mix.md` (nothing adopted, aimer v2 stays), the diagnosis, and the options and gate of the remedy experiment, which was NOT measured (`gate-remedy.md` Verdict). The issue stays open; the pointer and the registry row stay.
+
 2026-11-29 22:06 UTC — ON HOLD by the user's order ("108에 집중하자. 나머진 꺼부러."). The 24 gate-remedy runs on vast.ai instance 63224210 were killed about 40 minutes in (marker `/root/ft/state/STOPPED`); nothing was measured, `gate-remedy.md` Verdict says so. The local watcher was stopped. The instance is still rented because issue #108's 9 runs use it (`/root/ft108`); #108's session destroys it after its fetch. Do NOT run `runs/_ops103/fetch_rem.sh` (there is nothing to fetch, and it would destroy the instance). The entries below that say RUNNING are superseded by this one. Open when the issue is resumed: the remedy gate (from zero), the wording fix in #101's `hard-env-from-scratch.md`, the wrap-up.
 
 2026-11-29 21:50 UTC — SHARED INSTANCE: issue #108 (worktree `FlyTracker-108`, the user's go-ahead "진행해") trains 9 runs on the same instance 63224210 in `/root/ft108`. `fetch_rem.sh` destroys the instance: before running it, make sure #108's results were fetched (`bash ../FlyTracker-108/runs/_ops108/fetch.sh` prints "FETCHED"), or pass `--keep`. Progress at 21:50 UTC (24 minutes in), seed 0: `new256` 175,000 (evaluation 1 of 3 after release), `bc1` 150,000 (3 of 3), `bc10` 150,000 (2 of 3), `ens5` 100,000, `net512` 75,000, `net1024` and `cql1` 50,000, `scratch512` below 50,000. The larger critics, CQL and the from-scratch runs make about 20-35 steps per second, so the whole set needs roughly 8-10 hours (about $6); no failure markers.
@@ -384,6 +386,18 @@ This document, the registry row in `docs/issues/README.md`, the pointer line in 
 - On the instance after the kill: 0 processes of `/root/ft/.venv/bin/python`, 0 of `remote_run_rem.sh`, 9 training processes of `/root/ft108` still alive.
 #### Notes
 - First kill attempt used `pkill -f`, which also matched the ssh session and left the 24 training processes alive; they were then killed by pid.
+
+### merge: 보류 중인 #103 branch에 main 합치기 (#103)
+> why: the user ordered the merge of the branches that are not in progress
+#### Scope
+- Merge commit of origin/main (PR #109, PR #110) and this document.
+#### Changes
+- None in code beyond what main brought.
+#### Verification
+- Automatic merge, no conflict. Whole test suite on the merged tree: 288 passed.
+#### Notes
+- `gate-remedy.md` has no measurement; its options (`--critic-net`, `--actor-net`, `--n-critics`, `--bc-weight`, `--cql-weight`) are tested only by their smoke runs and unit tests.
+- Not reviewed by a second reader.
 
 ## Management Notes
 ### Follow-up Candidates

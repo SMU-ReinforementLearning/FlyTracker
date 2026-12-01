@@ -53,3 +53,5 @@ One row per management document, added in the same commit that creates the doc.
 | #96 | docs/issues/feature/96-feature-viewer-minimal-scrollbar.md | done | viewer 스크롤바를 브라우저 기본 모양 대신 가늘고 옅게 그리기 |
 | #101 | docs/issues/feature/101-feature-sac-aim-fire-env7.md | in progress | 환경 버전 7에서 SAC로 조준과 발사 학습하기 |
 | #103 | docs/issues/feature/103-feature-aimer-v2-finetune-env7.md | in progress | 조준기 v2를 환경 버전 7에서 fine-tuning하기 |
+| #106 | docs/issues/docs/106-docs-env-aimer-work-summary.md | done | 환경 구축과 조준기 학습을 쉬운 말로 정리한 문서 만들기 |
+| #85 | docs/issues/chore/85-chore-sac-alone-near-miss-diagnosis.md | done | 정책 혼자 조종한 SAC 조준기가 빔 2~5 mm에서 멈추는 원인 재기 |
