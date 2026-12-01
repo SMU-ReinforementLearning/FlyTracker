@@ -85,4 +85,53 @@ Not a gate.
 
 ## Verdict
 
-Not measured yet.
+Measured 2026-11-28 (vast.ai instance 63039799, bundle of commit 25102f2; 18 models, 72 outputs, all checksums equal; instance destroyed). Bootstrap: 10,000 resamples, seed 42, N = 200, baseline and truth sha256 as above.
+
+**All six gates reject. Aimer v2 stays.** Every candidate is also worse than its control, so neither change helped.
+
+| candidate | capture | time (s) | P(better than v2), time | P, capture | its control (capture / time) | P(better than control), time |
+| --- | --- | --- | --- | --- | --- | --- |
+| aimer v2 | 0.843 | 4.851 | | | | |
+| `ent-scratch` | 0.378 | 8.063 | 0.000 | 0.000 | `mean-scratch` 0.578 / 6.635 | 0.000 |
+| `cap-scratch` | 0.130 | 9.282 | 0.000 | 0.000 | `mean-scratch` 0.578 / 6.635 | 0.000 |
+| `entcap-scratch` | 0.057 | 9.715 | 0.000 | 0.000 | `mean-scratch` 0.578 / 6.635 | 0.000 |
+| `ent-ft` | 0.303 | 8.223 | 0.000 | 0.000 | `mean-ft-c` 0.407 / 7.757 | 0.001 |
+| `cap-ft` | 0.190 | 9.035 | 0.000 | 0.000 | `mean-ft-c` 0.407 / 7.757 | 0.000 |
+| `entcap-ft` | 0.182 | 9.219 | 0.000 | 0.000 | `mean-ft-c` 0.407 / 7.757 | 0.000 |
+
+Exclusions: the capture exclusion fires in every gate (P 0.000); no model has P(better than pooled v2) above 0.000 on `time`. No gate passed, so the repeat flag and the selection rule do not apply.
+
+Per model (capture / time): `ent-scratch` 0.600 / 6.717, 0.185 / 9.097, 0.350 / 8.375; `cap-scratch` 0.000 / 10.000, 0.270 / 8.456, 0.120 / 9.391; `entcap-scratch` 0.010 / 9.945, 0.080 / 9.556, 0.080 / 9.643; `ent-ft` 0.600 / 6.321, 0.000 / 10.000, 0.310 / 8.346; `cap-ft` 0.060 / 9.704, 0.000 / 10.000, 0.510 / 7.400; `entcap-ft` 0.170 / 9.185, 0.000 / 10.000, 0.375 / 8.473.
+
+Reported, not gated (pooled, per episode; v2: misfires 6.205, grazes 5.928, wall shots 0.252): `cap-scratch`, `ent-ft`, `cap-ft`, `entcap-ft` misfire and graze less than v2 (P 1.000) only because they shoot less; wall shots are higher in all six (P <= 0.002).
+
+### Declared readings
+
+- **Noise reading (`ent-scratch`): not supported.** Last-fifth mean training episode length 459, 480, 448; the criterion was below 400 in at least two of three runs.
+- **Reward reading (`cap-scratch`): not supported.** 500, 493, 500.
+- **Fine-tuning keeps capturing: failed in all nine runs.** Training evaluations (captures of 3): 3/3 through step 100,000 (actor frozen), 0/3 at 125,000 in all nine. Seed 1 stayed at 0 to the end in all three conditions; a few runs caught 2-3 of 3 again after step 350,000 (`cap-ft` seeds 0 and 2, `ent-ft` seed 0, `entcap-ft` seed 2).
+- No reading is supported in any candidate. As declared: **the analysis in `diagnosis.md` Follow-up 2 was wrong that either the sampling noise or the size of the capture term is what keeps SAC from learning to capture under version 7.** Both observations stand as measurements; neither is the cause.
+
+### Training curves and behaviour (not gated)
+
+- Entropy coefficient, last fifth: `ent-*` 0.000 (scratch), 0.001-0.003 (ft); `cap-scratch` 0.001-0.002; `cap-ft` 0.006-0.008.
+- `behaviour.py`, final models, 40 episodes from seed 20000, single runs (capture sampled / deterministic; action std within 5 mm):
+
+| model | sampled | deterministic | std near |
+| --- | --- | --- | --- |
+| `ent-scratch-s0` | 0.400 | 0.575 | 0.057 |
+| `ent-scratch-s1` | 0.050 | 0.150 | 0.040 |
+| `ent-scratch-s2` | 0.300 | 0.375 | 0.044 |
+| `cap-scratch-s1` | 0.025 | 0.150 | 0.125 |
+| `cap-scratch-s2` | 0.000 | 0.125 | 0.143 |
+| `entcap-scratch-s2` | 0.050 | 0.100 | 0.042 |
+| `ent-ft-s0` | 0.425 | 0.600 | 0.054 |
+| `cap-ft-s2` | 0.150 | 0.475 | 0.119 |
+
+  The entropy target -4 did what it was meant to: the noise near the fly fell to 0.04-0.06 (v2 0.057; `mean-scratch` 0.105-0.120) and the gap between sampled and deterministic capture shrank (`mean-scratch` 0.05 against 0.70). The deterministic capture itself did not rise; it fell. So the noise explains why training sees few captures in the control, not why the policy underneath is poor.
+- The capture reward of 50 made things worse from scratch (0.130 against 0.578) and the critic loss in fine-tuning was several times higher (0.5-1.8 against 0.1-0.4 in `ent-ft`, last fifth), as a larger reward scale would give.
+
+### Not done
+
+- The neural-fly and no-evade outputs (`runs/_download103n/measure`) are not tabulated here.
+- What makes the actor leave v2's behaviour at the first actor updates is still unexplained; it happened in all 21 fine-tuning runs of this issue's gates (`g99-ft`, `g999-ft`, `mean-ft`, `mean-ft-c`, and the nine here).

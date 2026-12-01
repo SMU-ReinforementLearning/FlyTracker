@@ -297,9 +297,13 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--gamma`는 할인율이다. 주지 않으면 알고리즘의 기본값 0.99나 불러온 모델의 값을 쓴다. 한 step이 0.02초라서 0.99는 2초쯤, 0.999는 20초쯤 앞까지 내다보는 값이다. 준 값은 `algo.gamma`에 남는다.
 
-`--critic-target`은 SAC가 다음 상태의 값을 두 critic에서 어떻게 잡을지 정한다. 기본값 `min`은 두 값 중 작은 쪽을 쓰는 SAC의 원래 방식이다. `mean`은 두 값의 평균을 쓴다. 환경 버전 7에서는 `min`으로 critic을 고치면 포획하는 정책의 값이 실제보다 낮게 내려간다. `mean`을 주면 `algo.criticTarget`에 남는다.
+`--critic-target`은 SAC가 다음 상태의 값을 두 critic에서 어떻게 잡을지 정한다. 기본값 `min`은 두 값 중 작은 쪽을 쓰는 SAC의 원래 방식이다. `mean`은 두 값의 평균을 쓴다. 환경 버전 7에서는 `min`으로 critic을 고치면 포획하는 정책의 값이 실제보다 낮게 내려간다. `mean`을 주면 `algo.criticTarget`에 남는다. `--critic-min-weight`는 작은 쪽과 평균 사이의 값을 쓴다. 0에서 1 사이로 주고, 작은 쪽에 주는 비중이다. 1은 `min`, 0은 `mean`과 같고, 준 값은 `algo.criticMinWeight`에 남는다. `--critic-net`과 `--actor-net`은 SAC의 critic과 actor의 hidden layer 크기를 쉼표로 나눠 받는다(예: `512,512,512`). 기본값은 둘 다 `256,256`이다. `--init-from`과 함께 `--critic-net`을 주면 불러온 critic을 버리고 그 크기로 새로 만든다. `--actor-net`은 `--init-from`과 함께 쓰지 않는다. 준 값은 `algo.criticNet`, `algo.actorNet`에 남는다. `--n-critics`는 critic의 개수다. 기본값은 2이고, 다음 상태의 값과 actor가 보는 값은 모든 critic 중 가장 작은 값이다. `--init-from`과 함께 주면 불러온 critic을 버리고 새로 만든다. `--bc-weight`는 `--init-from`과 함께 쓰고, actor의 행동이 불러온 actor의 행동에서 멀어진 만큼 actor의 loss에 벌점을 더한다. `--cql-weight`는 buffer에 없는 행동의 값을 낮게 잡는 항(CQL)을 critic의 loss에 더한다. 준 값은 `algo.nCritics`, `algo.bcWeight`, `algo.cqlWeight`에 남는다.
 
 `--target-entropy`는 SAC의 entropy 목표다. 주지 않으면 SB3의 기본값인 −(행동 차원 수)나 불러온 모델의 값을 쓴다. 낮출수록 학습 중 행동에 섞이는 noise가 작아진다. 준 값은 `algo.targetEntropy`에 남는다.
+
+`--actor-lr`은 SAC에서 actor만의 learning rate다. 주지 않으면 critic과 같은 값을 쓴다. 낮출수록 actor가 한 step에 바뀌는 폭이 작아진다. 준 값은 `algo.actorLr`에 남는다.
+
+`--no-beam-reaction`은 규칙 초파리가 쏘는 빔에 놀라지 않게 한다. 환경 버전 6의 초파리와 같다. 학습 환경과 평가 환경에 함께 적용되고, `env.fly.evade_laser`에 `false`로 남는다.
 
 ```sh
 uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --gamma 0.999 --init-from runs/<조준기 실행 id> --init-warmup 50000 --init-critic-steps 50000

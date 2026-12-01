@@ -147,11 +147,59 @@ def main() -> None:
         help="sac 에서 다음 상태의 값을 두 critic 에서 어떻게 잡나. min 은 작은 쪽(SAC 의 원래 방식), mean 은 두 값의 평균",
     )
     p.add_argument(
+        "--critic-min-weight",
+        type=float,
+        default=None,
+        help="sac 에서 다음 상태의 값을 두 critic 의 작은 쪽과 평균 사이에서 잡는다. 값은 0 에서 1 사이이고 작은 쪽에 주는 비중이다 "
+        "(1 은 --critic-target min, 0 은 mean 과 같다). --critic-target mean 과 함께 쓰지 않는다",
+    )
+    p.add_argument(
         "--target-entropy",
         type=float,
         default=None,
         help="sac 의 entropy 목표. 주지 않으면 SB3 의 기본값(-행동 차원 수)이나 불러온 모델의 값을 쓴다. "
         "낮출수록 학습 중 행동에 섞이는 noise 가 작아진다",
+    )
+    p.add_argument(
+        "--actor-lr",
+        type=float,
+        default=None,
+        help="sac 에서 actor 만의 learning rate. 주지 않으면 critic 과 같은 값(SB3 의 기본값 3e-4 나 불러온 모델의 값)을 쓴다. "
+        "낮출수록 actor 가 한 step 에 바뀌는 폭이 작아진다",
+    )
+    p.add_argument(
+        "--critic-net",
+        default=None,
+        help="sac 에서 critic 의 hidden layer 크기. 쉼표로 나눠 적는다(예: 512,512,512). 주지 않으면 SB3 의 기본값(256,256)이나 "
+        "불러온 모델의 critic 을 쓴다. --init-from 과 함께 주면 불러온 critic 을 버리고 이 크기의 critic 을 새로 만든다. "
+        "actor 와 entropy 계수는 불러온 그대로다",
+    )
+    p.add_argument(
+        "--actor-net",
+        default=None,
+        help="sac 에서 actor 의 hidden layer 크기. 쉼표로 나눠 적는다. 주지 않으면 SB3 의 기본값(256,256)을 쓴다. "
+        "불러온 actor 의 크기는 바꿀 수 없어서 --init-from 과 함께 쓰지 않는다",
+    )
+    p.add_argument(
+        "--n-critics",
+        type=int,
+        default=None,
+        help="sac 에서 critic 의 개수. 주지 않으면 SB3 의 기본값(2)이나 불러온 모델의 critic 을 쓴다. 다음 상태의 값과 actor 가 "
+        "보는 값은 모든 critic 중 가장 작은 값이다. --init-from 과 함께 주면 불러온 critic 을 버리고 새로 만든다",
+    )
+    p.add_argument(
+        "--bc-weight",
+        type=float,
+        default=None,
+        help="--init-from 과 함께 sac 에서 쓴다. actor 의 행동이 불러온 actor 의 행동에서 멀어진 만큼 벌점을 준다. "
+        "벌점은 이 값에 두 행동 차이의 제곱 평균을 곱한 것이고 actor 의 loss 에 더한다",
+    )
+    p.add_argument(
+        "--cql-weight",
+        type=float,
+        default=None,
+        help="sac 에서 buffer 에 없는 행동의 값을 낮게 잡는다(CQL). 상태마다 무작위 행동 10 개와 actor 의 행동 10 개의 값에 "
+        "logsumexp 를 취하고 buffer 에 있는 행동의 값을 뺀 것에 이 값을 곱해 critic 의 loss 에 더한다",
     )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
@@ -226,10 +274,44 @@ def main() -> None:
         if args.algo != "sac":
             p.error("--critic-target mean 은 sac 에서만 쓴다")
         algo_cfg["criticTarget"] = args.critic_target
+    if args.critic_min_weight is not None:
+        if args.algo != "sac" or args.critic_target != "min" or not 0.0 <= args.critic_min_weight <= 1.0:
+            p.error("--critic-min-weight 는 sac 에서, --critic-target mean 없이, 0 에서 1 사이 값으로 쓴다")
+        algo_cfg["criticMinWeight"] = args.critic_min_weight
     if args.target_entropy is not None:
         if args.algo != "sac":
             p.error("--target-entropy 는 sac 에서만 쓴다")
         algo_cfg["targetEntropy"] = args.target_entropy
+    if args.actor_lr is not None:
+        if args.algo != "sac":
+            p.error("--actor-lr 는 sac 에서만 쓴다")
+        algo_cfg["actorLr"] = args.actor_lr
+    nets = {}
+    for key, text in (("criticNet", args.critic_net), ("actorNet", args.actor_net)):
+        if text is None:
+            continue
+        try:
+            sizes = [int(x) for x in text.split(",")]
+        except ValueError:
+            sizes = []
+        if args.algo != "sac" or not sizes or min(sizes) < 1:
+            p.error("--critic-net 과 --actor-net 은 sac 에서, 쉼표로 나눈 양의 정수로 쓴다")
+        nets[key] = sizes
+        algo_cfg[key] = sizes
+    if "actorNet" in nets and args.init_from:
+        p.error("--actor-net 은 --init-from 과 함께 쓰지 않는다")
+    if args.n_critics is not None:
+        if args.algo != "sac" or args.n_critics < 1:
+            p.error("--n-critics 는 sac 에서, 1 이상의 정수로 쓴다")
+        algo_cfg["nCritics"] = args.n_critics
+    if args.bc_weight is not None:
+        if args.algo != "sac" or not args.init_from or args.bc_weight < 0:
+            p.error("--bc-weight 는 sac 에서, --init-from 과 함께, 0 이상의 값으로 쓴다")
+        algo_cfg["bcWeight"] = args.bc_weight
+    if args.cql_weight is not None:
+        if args.algo != "sac" or args.cql_weight < 0:
+            p.error("--cql-weight 는 sac 에서, 0 이상의 값으로 쓴다")
+        algo_cfg["cqlWeight"] = args.cql_weight
     run =RunStore(args.runs_dir).create_run(name, args.algo, action_mode, {"env": cfg.to_dict(), "algo": algo_cfg}, notes=args.notes)
     if args.aim:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 조준 모델을 함께 둔다
         src = Path(args.aim)
@@ -240,16 +322,114 @@ def main() -> None:
     env = Monitor(build_env(train_opponent, aims[0]))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     algo_class = ALGOS[args.algo]
-    if args.critic_target == "mean":
+    bc_ref = []  # 불러온 actor 의 복사본. 모델을 불러온 뒤에 채운다. 모델의 속성으로 두면 저장 파일에 들어가므로 여기에 둔다
+    if args.bc_weight is not None or args.cql_weight is not None:
+        # SB3 의 SAC.train(2.9.2)을 그대로 옮기고 loss 두 곳에만 항을 더했다. 두 값이 모두 0 이면 SAC 와 똑같이 학습한다.
+        import numpy as np
+        import torch.nn.functional as F
+        from stable_baselines3.common.utils import polyak_update
+
+        bc_weight, cql_weight = args.bc_weight or 0.0, args.cql_weight or 0.0
+
+        class ExtraLoss(algo_class):
+            def train(self, gradient_steps, batch_size=64):
+                self.policy.set_training_mode(True)
+                optimizers = [self.actor.optimizer, self.critic.optimizer]
+                if self.ent_coef_optimizer is not None:
+                    optimizers += [self.ent_coef_optimizer]
+                self._update_learning_rate(optimizers)
+                ent_coef_losses, ent_coefs, actor_losses, critic_losses, bc_terms, cql_terms = [], [], [], [], [], []
+                for gradient_step in range(gradient_steps):
+                    data = self.replay_buffer.sample(batch_size, env=self._vec_normalize_env)
+                    discounts = data.discounts if data.discounts is not None else self.gamma
+                    if self.use_sde:
+                        self.actor.reset_noise()
+                    actions_pi, log_prob = self.actor.action_log_prob(data.observations)
+                    log_prob = log_prob.reshape(-1, 1)
+                    ent_coef_loss = None
+                    if self.ent_coef_optimizer is not None and self.log_ent_coef is not None:
+                        ent_coef = torch.exp(self.log_ent_coef.detach())
+                        ent_coef_loss = -(self.log_ent_coef * (log_prob + self.target_entropy).detach()).mean()
+                        ent_coef_losses.append(ent_coef_loss.item())
+                    else:
+                        ent_coef = self.ent_coef_tensor
+                    ent_coefs.append(ent_coef.item())
+                    if ent_coef_loss is not None and self.ent_coef_optimizer is not None:
+                        self.ent_coef_optimizer.zero_grad()
+                        ent_coef_loss.backward()
+                        self.ent_coef_optimizer.step()
+                    with torch.no_grad():
+                        next_actions, next_log_prob = self.actor.action_log_prob(data.next_observations)
+                        next_q = torch.cat(self.critic_target(data.next_observations, next_actions), dim=1)
+                        next_q, _ = torch.min(next_q, dim=1, keepdim=True)
+                        next_q = next_q - ent_coef * next_log_prob.reshape(-1, 1)
+                        target_q = data.rewards + (1 - data.dones) * discounts * next_q
+                    current_q = self.critic(data.observations, data.actions)
+                    critic_loss = 0.5 * sum(F.mse_loss(q, target_q) for q in current_q)
+                    if cql_weight > 0:
+                        # 상태마다 무작위 행동 10 개와 actor 의 행동 10 개. 이 행동들의 값은 내리고 buffer 의 행동의 값은 올린다
+                        n, k = data.observations.shape[0], 10
+                        obs_rep = data.observations.repeat_interleave(2 * k, dim=0)
+                        with torch.no_grad():
+                            pi_act, _ = self.actor.action_log_prob(data.observations.repeat_interleave(k, dim=0))
+                        rand_act = torch.rand(n, k, data.actions.shape[1], device=data.actions.device) * 2 - 1
+                        acts = torch.cat([rand_act, pi_act.reshape(n, k, -1)], dim=1).reshape(n * 2 * k, -1)
+                        gap = sum(
+                            (torch.logsumexp(q_all.reshape(n, 2 * k), dim=1, keepdim=True) - q).mean()
+                            for q_all, q in zip(self.critic(obs_rep, acts), current_q)
+                        )
+                        cql_terms.append(gap.item())
+                        critic_loss = critic_loss + cql_weight * gap
+                    critic_losses.append(critic_loss.item())
+                    self.critic.optimizer.zero_grad()
+                    critic_loss.backward()
+                    self.critic.optimizer.step()
+                    q_pi = torch.cat(self.critic(data.observations, actions_pi), dim=1)
+                    min_q_pi, _ = torch.min(q_pi, dim=1, keepdim=True)
+                    actor_loss = (ent_coef * log_prob - min_q_pi).mean()
+                    if bc_weight > 0:
+                        with torch.no_grad():
+                            ref_act = bc_ref[0](data.observations, deterministic=True)
+                        # noise 를 뺀 행동끼리 잰다. 뽑은 행동으로 재면 벌점이 noise 까지 줄여 entropy 목표와 맞선다
+                        bc = ((self.actor(data.observations, deterministic=True) - ref_act) ** 2).mean()
+                        bc_terms.append(bc.item())
+                        actor_loss = actor_loss + bc_weight * bc
+                    actor_losses.append(actor_loss.item())
+                    self.actor.optimizer.zero_grad()
+                    actor_loss.backward()
+                    self.actor.optimizer.step()
+                    if gradient_step % self.target_update_interval == 0:
+                        polyak_update(self.critic.parameters(), self.critic_target.parameters(), self.tau)
+                        polyak_update(self.batch_norm_stats, self.batch_norm_stats_target, 1.0)
+                self._n_updates += gradient_steps
+                self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
+                self.logger.record("train/ent_coef", np.mean(ent_coefs))
+                self.logger.record("train/actor_loss", np.mean(actor_losses))
+                self.logger.record("train/critic_loss", np.mean(critic_losses))
+                if ent_coef_losses:
+                    self.logger.record("train/ent_coef_loss", np.mean(ent_coef_losses))
+                if bc_terms:
+                    self.logger.record("train/bc_distance", np.mean(bc_terms))
+                if cql_terms:
+                    self.logger.record("train/cql_gap", np.mean(cql_terms))
+
+        algo_class = ExtraLoss
+    if args.critic_target == "mean" or args.critic_min_weight is not None:
         # SAC 는 다음 상태의 값을 두 critic 중 작은 쪽으로 잡는다. 환경 버전 7 에서는 이 때문에 포획하는 정책의 값이
-        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 두 값의 평균을 내는 것으로 바꿔 끼운다.
+        # 실제보다 낮게 내려간다(#103 diagnosis.md). 값을 잡는 동안에만 target critic 을 바꿔 끼운다.
+        # min_weight 는 작은 쪽에 주는 비중이다. 0 이면 두 값의 평균(--critic-target mean)이다.
+        min_weight = 0.0 if args.critic_target == "mean" else args.critic_min_weight
+
         class MeanOfCritics(torch.nn.Module):
             def __init__(self, inner):
                 super().__init__()
                 self.inner = inner
 
             def forward(self, obs, actions):
-                q = torch.cat(self.inner(obs, actions), dim=1).mean(dim=1, keepdim=True)
+                qs = torch.cat(self.inner(obs, actions), dim=1)
+                q = qs.mean(dim=1, keepdim=True)
+                if min_weight > 0.0:
+                    q = min_weight * qs.min(dim=1, keepdim=True).values + (1.0 - min_weight) * q
                 return q, q
 
         class MeanTarget(algo_class):
@@ -262,6 +442,17 @@ def main() -> None:
                     self.critic_target = real
 
         algo_class = MeanTarget
+    if args.actor_lr is not None:
+        # SB3 는 학습할 때마다 모든 optimizer 의 learning rate 를 같은 값으로 다시 맞춘다. 그 뒤에 actor 것만 바꾼다.
+        actor_lr = args.actor_lr
+
+        class ActorLR(algo_class):
+            def _update_learning_rate(self, optimizers):
+                super()._update_learning_rate(optimizers)
+                for group in self.actor.optimizer.param_groups:
+                    group["lr"] = actor_lr
+
+        algo_class = ActorLR
     if init_zip:  # 관측이나 행동의 모양이 다르면 load 가 ValueError 를 낸다
         if args.init_warmup:
             # SB3 는 learning_starts 전에는 무작위 행동을 쓰고 network 를 고치지 않는다. 고치지 않는 것은 그대로 두고,
@@ -301,10 +492,37 @@ def main() -> None:
             model.gamma = args.gamma
         if args.target_entropy is not None:
             model.target_entropy = args.target_entropy
+        if args.bc_weight is not None:
+            import copy
+
+            bc_ref.append(copy.deepcopy(model.actor).requires_grad_(False))
+            bc_ref[0].set_training_mode(False)
+        if "criticNet" in nets or args.n_critics is not None:
+            # 불러온 critic 을 버리고 새 크기나 새 개수로 만든다. SB3 가 policy 를 처음 만들 때 하는 일과 같다.
+            # policy_kwargs 를 함께 고쳐야 저장한 모델을 다시 불러올 때 같은 모양으로 만들어진다.
+            pol = model.policy
+            qf = nets.get("criticNet", list(pol.critic_kwargs["net_arch"]))
+            arch = {"pi": list(pol.actor.net_arch), "qf": qf}
+            pol.net_arch = arch
+            pol.critic_kwargs["net_arch"] = qf
+            model.policy_kwargs = {**model.policy_kwargs, "net_arch": arch}
+            if args.n_critics is not None:
+                pol.critic_kwargs["n_critics"] = args.n_critics
+                model.policy_kwargs["n_critics"] = args.n_critics
+            pol.critic = pol.make_critic(features_extractor=None)
+            pol.critic_target = pol.make_critic(features_extractor=None)
+            pol.critic_target.load_state_dict(pol.critic.state_dict())
+            pol.critic.optimizer = pol.optimizer_class(pol.critic.parameters(), lr=model.lr_schedule(1), **pol.optimizer_kwargs)
+            pol.critic_target.set_training_mode(False)
+            model.critic, model.critic_target = pol.critic, pol.critic_target
     else:
         kwargs = {} if args.gamma is None else {"gamma": args.gamma}
         if args.target_entropy is not None:
             kwargs["target_entropy"] = args.target_entropy
+        if nets or args.n_critics is not None:
+            kwargs["policy_kwargs"] = {"net_arch": {"pi": nets.get("actorNet", [256, 256]), "qf": nets.get("criticNet", [256, 256])}}
+            if args.n_critics is not None:
+                kwargs["policy_kwargs"]["n_critics"] = args.n_critics
         model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
