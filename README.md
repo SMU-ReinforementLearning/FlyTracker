@@ -305,6 +305,10 @@ uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire 
 
 `--no-beam-reaction`은 규칙 초파리가 쏘는 빔에 놀라지 않게 한다. 환경 버전 6의 초파리와 같다. 학습 환경과 평가 환경에 함께 적용되고, `env.fly.evade_laser`에 `false`로 남는다.
 
+`--shot-base 실행 폴더`를 주면 조준과 발사는 그 폴더의 조준기가 맡고, 새 정책은 발사 뒤의 조준만 학습한다(#108). 쏘는 것을 규칙에 맡긴 조준기여야 한다. `--shot-scale`은 쏘는 8 step 동안 기준선의 추적 행동에 정책의 행동을 그 크기만큼 더한다. `--shot-takeover START,STEPS`는 발사한 step에서 START step 뒤부터 STEPS step 동안 정책의 행동만으로 돌린다. `3,15`는 빔이 닿고 0.06초 뒤부터 초파리가 달아나는 0.3초다. `--shot-focus`를 함께 주면 정책이 혼자 돌린 step만 학습 자료로 쓰고, 보상은 그 step 직후에 빔에서 초파리까지의 거리(log 눈금)만 쓴다. 평가는 보통 환경에서 한다. `--net`은 새 모델의 actor와 critic의 hidden layer 크기를 한꺼번에 정한다. `--init-from`, `--critic-net`, `--actor-net`, `--n-critics`와 함께 쓰지 않는다. 준 값은 `algo.shotBase`, `algo.shotScale`, `algo.shotTakeover`, `algo.shotFocus`, `algo.net`에 남는다.
+
+환경 버전 7의 gate seed 200개에서, 이렇게 학습한 정책 중 같은 구간을 기준선의 추적에 맡긴 조합(포획률 0.960, 3.732초)을 넘은 것은 없다. 가장 나은 것은 `--shot-takeover 3,15 --shot-focus --gamma 0`으로 학습한 정책이고 포획률 0.852, 4.860초다. 기준과 판정은 `docs/issues/feature/108-feature-shot-phase-aimer-net/`의 gate 문서 세 개에 있다.
+
 ```sh
 uv run python scripts/train.py --algo sac --steps 500000 --control accel --fire rule --reward action_change=1.0 --gamma 0.999 --init-from runs/<조준기 실행 id> --init-warmup 50000 --init-critic-steps 50000
 ```

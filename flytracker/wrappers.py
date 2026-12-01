@@ -200,6 +200,160 @@ class FireOnly(gym.Wrapper):
         return out
 
 
+def shot_tracker(config: EnvConfig) -> RuleAimer:
+    """쏘는 동안의 조준에 쓰는 기준선의 추적기 (players.baseline_player 와 같은 설정)."""
+    return RuleAimer(
+        max_pitch_deg=config.aimer.max_pitch_deg,
+        max_yaw_rate_deg=config.aimer.max_yaw_rate_deg,
+        max_pitch_rate_deg=config.aimer.max_pitch_rate_deg,
+        fov_v_deg=config.camera.fov_v_deg,
+        aspect=config.camera.aspect,
+        fire_radius=config.capture_radius,
+        fine_error_deg=config.fine_error_deg,
+        room_diagonal=config.room.diagonal,
+    )
+
+
+class Takeover:
+    """정책이 조준을 혼자 맡는 구간을 센다. 발사한 step 에서 start step 뒤부터 steps step 동안이다.
+
+    규칙 초파리는 쏘는 빔이 닿고 0.06 초(3 step) 뒤에 놀라 0.3 초(15 step) 동안 빠르게 달아난다. start 3, steps 15 면
+    발사와 함께 빔이 닿았을 때 그 구간과 겹친다. 구간 안에서 다시 발사하면 그 발사 기준으로 구간이 이어진다.
+    """
+
+    def __init__(self, start: int, steps: int):
+        if start < 0 or steps < 1:
+            raise ValueError(f"takeover needs start >= 0 and steps >= 1, got {start!r}, {steps!r}")
+        self.start, self.steps = int(start), int(steps)
+        self.reset()
+
+    def reset(self) -> None:
+        self._wait: int | None = None
+        self._left = 0
+
+    def step(self, fired: bool) -> bool:
+        """한 step 진행한다. fired 는 이 step 에 새로 발사하는지다. 이 step 을 정책이 맡으면 True."""
+        if fired:
+            if self._left > 0:
+                self._left = self.start + self.steps
+            else:
+                self._wait = self.start
+        if self._left > 0:
+            self._left -= 1
+            return True
+        if self._wait is not None:
+            if self._wait == 0:
+                self._wait, self._left = None, self.steps - 1
+                return True
+            self._wait -= 1
+        return False
+
+
+def takeover_now(takeover: "Takeover | None", obs, base_action) -> bool:
+    """이 step 을 정책이 혼자 맡는지. takeover 가 None 이면 늘 False 다. step 마다 한 번만 부른다."""
+    if takeover is None:
+        return False
+    o = np.asarray(obs, dtype=float)
+    return takeover.step(float(np.asarray(base_action, dtype=float).reshape(-1)[2]) > 0.0 and o[OBS["shot"]][0] == 0.0)
+
+
+def shot_turn(obs, base_action, correction, tracker: RuleAimer, scale: float, own: bool = False) -> np.ndarray:
+    """쏘는 동안만 돌리는 행동을 바꾼다. 그 밖에는 base_action 그대로다.
+
+    own 이 True 면 초파리가 보일 때 돌리는 행동이 correction 그대로다 (기준선의 추적을 섞지 않는다). Takeover 구간에 쓴다.
+
+    쏘는 동안이란 base_action 이 방아쇠를 당기는 step 부터 그 한 발이 끝날 때까지(관측의 shot 이 0 보다 큼)이고,
+    초파리가 보일 때만 바꾼다. 바꾼 행동은 기준선의 추적 행동 + scale × correction 이다. correction 이 0 이면
+    쏘는 동안 기준선의 추적으로 조준한다. obs 는 가장 최근 관측 하나, base_action 은 환경이 받는 행동이다.
+    """
+    o = np.asarray(obs, dtype=float)
+    a = np.array(base_action, dtype=float)
+    if own and o[OBS["visible"]][0] > 0.5:
+        a[:2] = np.clip(np.asarray(correction, dtype=float).reshape(-1)[:2], -1.0, 1.0)
+    elif o[OBS["visible"]][0] > 0.5 and (o[OBS["shot"]][0] > 0.0 or a[2] > 0.0):
+        c = np.asarray(correction, dtype=float).reshape(-1)[:2]
+        a[:2] = np.clip(np.asarray(tracker.track(o), dtype=float)[:2] + scale * c, -1.0, 1.0)
+    return a
+
+
+class ShotAim(gym.Wrapper):
+    """조준과 발사는 고정한 조준기 player(base)가 하고, 정책은 쏘는 동안의 조준만 고친다 (shot_turn).
+
+    정책의 행동은 두 값(yaw, pitch 보정)이고 쏘지 않는 step 에서는 쓰이지 않는다. 관측은 환경의 관측 그대로다 (shot 포함).
+    base 는 쏘는 것을 규칙에 맡긴 player 다 (players.load_opponent 로 불러온 algo.fire 가 "rule" 인 모델).
+    takeover 를 (start, steps) 로 주면 그 구간(Takeover)에서는 정책의 행동이 돌리는 행동 그대로다.
+    """
+
+    def __init__(self, env: gym.Env, base, scale: float, takeover: tuple[int, int] | None = None):
+        super().__init__(env)
+        if scale < 0:
+            raise ValueError(f"shot scale must not be negative, got {scale!r}")
+        self.base, self.scale = base, scale
+        self.takeover = Takeover(*takeover) if takeover else None
+        self._next = None  # peek 이 미리 구한 (base 의 행동, 이 step 을 정책이 혼자 맡는지)
+        self.tracker = shot_tracker(env.unwrapped.config)
+        self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+        self._obs = None
+
+    def reset(self, **kwargs):
+        self.base.reset()
+        if self.takeover:
+            self.takeover.reset()
+        self._next = None
+        self._obs, info = self.env.reset(**kwargs)
+        return self._obs, info
+
+    def peek(self) -> bool:
+        """다음 step 을 정책이 혼자 맡는지. 여러 번 불러도 base 와 Takeover 는 한 번만 진행한다."""
+        if self._next is None:
+            a = self.base.act(self._obs)
+            self._next = (a, takeover_now(self.takeover, self._obs, a))
+        return self._next[1]
+
+    def step(self, action):
+        self.peek()
+        a, own = self._next
+        self._next = None
+        out = self.env.step(shot_turn(self._obs, a, action, self.tracker, self.scale, own=own))
+        self._obs = out[0]
+        return out
+
+
+class ShotFocus(gym.Wrapper):
+    """정책이 혼자 맡는 step 만 학습에 내보낸다 (ShotAim 의 takeover 위에 씌운다. 학습 환경에만 쓴다).
+
+    step 은 정책의 행동으로 한 step 을 진행한 뒤, 다음에 정책이 맡을 step 이 올 때까지 base 로 환경을 돌린다.
+    보상은 정책의 행동 직후의 위치 오차 하나다: 초파리가 보이면 −(빔까지 거리의 log 눈금, 0~1), 안 보이면 −1.
+    포획 보상과 그 밖의 항은 쓰지 않는다. reset 은 정책이 맡을 첫 step 까지 돌리고, 그 전에 에피소드가 끝나면 다시 시작한다.
+    """
+
+    def __init__(self, env: ShotAim):
+        super().__init__(env)
+        if not isinstance(env, ShotAim) or env.takeover is None:
+            raise ValueError("ShotFocus needs a ShotAim with a takeover")
+        self._idle = np.zeros(2, dtype=np.float32)
+
+    def _skip(self, obs, terminated, truncated, info):
+        while not (terminated or truncated) and not self.env.peek():
+            obs, _, terminated, truncated, info = self.env.step(self._idle)
+        return obs, terminated, truncated, info
+
+    def reset(self, **kwargs):
+        while True:
+            obs, info = self.env.reset(**kwargs)
+            kwargs = {k: v for k, v in kwargs.items() if k != "seed"}  # 다시 시작할 때는 같은 seed 를 되풀이하지 않는다
+            obs, terminated, truncated, info = self._skip(obs, False, False, info)
+            if not (terminated or truncated):
+                return obs, info
+
+    def step(self, action):
+        obs, _, terminated, truncated, info = self.env.step(action)
+        core = self.env.unwrapped
+        reward = -(core._beam_ratio() if core._proj.visible else 1.0)
+        obs, terminated, truncated, info = self._skip(obs, terminated, truncated, info)
+        return obs, float(reward), terminated, truncated, info
+
+
 def make_env(
     config: EnvConfig | None = None,
     action_mode: str = "continuous",
@@ -210,6 +364,10 @@ def make_env(
     fire: str = "policy",
     aim=None,
     fire_prior: str = "none",
+    shot_base=None,
+    shot_scale: float = 0.0,
+    shot_takeover: tuple[int, int] | None = None,
+    shot_focus: bool = False,
 ) -> gym.Env:
     """조준기 쪽 환경. action_mode 는 'continuous' 또는 'discrete'. frame_stack 이 2 이상이면 최근 관측을 쌓는다.
 
@@ -219,7 +377,20 @@ def make_env(
     fire 가 'rule' 이면 쏠지를 기준선의 규칙이 정하고 정책은 돌리는 두 값만 낸다(RuleFire). 연속 행동에서만 쓴다.
     aim 을 주면 조준은 그 player 가 하고 정책은 쏠지만 정한다(FireOnly). fire_prior 는 그때만 쓴다.
     aim 이 스스로 조종하므로 assist, control, fire 는 기본값이어야 한다.
+    shot_base 를 주면 조준과 발사는 그 player 가 하고 정책은 쏘는 동안의 조준만 고친다(ShotAim). shot_scale 은 보정의 크기다.
+    aim 과 함께 쓰지 않고, assist, control, fire 는 기본값이어야 한다.
+    shot_takeover 를 (start, steps) 로 주면 발사한 step 에서 start step 뒤부터 steps step 동안은 정책이 혼자 돌린다.
+    shot_focus 가 True 면 그 구간의 step 만 내보내고 보상은 위치 오차만 쓴다(ShotFocus). 학습 환경에만 쓰고 frame_stack 은 1 이어야 한다.
     """
+    if shot_base is not None:
+        if aim is not None or action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
+            raise ValueError("shot_base needs action_mode 'continuous', no aim and default assist, control and fire")
+        env = ShotAim(FlyChaseEnv(config, fly=fly), shot_base, shot_scale, shot_takeover)
+        if shot_focus:
+            if frame_stack > 1 or shot_takeover is None:
+                raise ValueError("shot_focus needs shot_takeover and frame_stack 1")
+            return ShotFocus(env)
+        return gym.wrappers.FrameStackObservation(env, frame_stack) if frame_stack > 1 else env
     if aim is not None:
         if action_mode != "continuous" or assist > 0 or control != "rate" or fire != "policy":
             raise ValueError("aim needs action_mode 'continuous' and default assist, control and fire")

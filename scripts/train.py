@@ -201,6 +201,27 @@ def main() -> None:
         help="sac 에서 buffer 에 없는 행동의 값을 낮게 잡는다(CQL). 상태마다 무작위 행동 10 개와 actor 의 행동 10 개의 값에 "
         "logsumexp 를 취하고 buffer 에 있는 행동의 값을 뺀 것에 이 값을 곱해 critic 의 loss 에 더한다",
     )
+    p.add_argument(
+        "--shot-base",
+        default=None,
+        help="조준과 발사를 맡을 조준기 모델의 실행 폴더. 주면 정책은 쏘는 동안의 조준만 학습한다. 쏘는 동안에는 기준선의 "
+        "추적 행동에 정책의 행동을 --shot-scale 만큼 더해 돌리고, 그 밖에는 이 모델의 행동을 그대로 쓴다. "
+        "쏘는 것을 규칙에 맡긴 모델이어야 하고, 새 실행 폴더의 shot_base/ 에 복사한다",
+    )
+    p.add_argument("--shot-scale", type=float, default=0.0, help="--shot-base 와 함께 쓴다. 정책의 행동 1 이 더하는 각속도 행동의 크기")
+    p.add_argument(
+        "--shot-takeover",
+        default=None,
+        help="--shot-base 와 함께 쓴다. START,STEPS. 발사한 step 에서 START step 뒤부터 STEPS step 동안은 기준선의 추적을 섞지 않고 "
+        "정책의 행동 그대로 돌린다. 예: 3,15 는 빔이 닿고 0.06 초 뒤 초파리가 달아나는 0.3 초다. 이때 --shot-scale 은 0 이어도 된다",
+    )
+    p.add_argument(
+        "--shot-focus",
+        action="store_true",
+        help="--shot-takeover 와 함께 쓴다. 정책이 혼자 돌리는 step 만 학습 자료로 쓰고, 보상은 그 step 직후의 위치 오차"
+        "(빔까지 거리의 log 눈금, 안 보이면 1)만 쓴다. 포획 보상은 쓰지 않는다. 평가는 보통 환경에서 한다",
+    )
+    p.add_argument("--net", default=None, help="새 모델의 actor 와 critic 의 은닉층 크기. 쉼표로 나눈다 (예: 512,512,512). 주지 않으면 알고리즘의 기본값(SAC 는 256,256). --init-from 과 함께 쓰지 않는다")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-seed", type=int, default=10_000)
     p.add_argument("--device", default="cpu", help="작은 MLP 는 대개 CPU 가 빠르다")
@@ -219,10 +240,28 @@ def main() -> None:
         p.error("--control accel 과 --fire rule 은 조준기 쪽 연속 행동에서만 쓴다")
     if args.aim and (args.side != "aimer" or action_mode != "continuous" or args.assist > 0 or args.control != "rate" or args.fire != "policy"):
         p.error("--aim 은 조준기 쪽 연속 행동에서, --assist, --control, --fire 없이 쓴다")
+    if args.shot_base and (args.aim or args.side != "aimer" or action_mode != "continuous" or args.assist > 0
+                           or args.control != "rate" or args.fire != "policy"
+                           or (args.shot_scale <= 0 and not args.shot_takeover) or args.shot_scale < 0):
+        p.error("--shot-base 는 조준기 쪽 연속 행동에서, --aim, --assist, --control, --fire 없이, 0 보다 큰 --shot-scale 이나 --shot-takeover 와 함께 쓴다")
+    if (args.shot_scale != 0 or args.shot_takeover) and not args.shot_base:
+        p.error("--shot-scale 과 --shot-takeover 는 --shot-base 와 함께 쓴다")
+    takeover = None
+    if args.shot_takeover:
+        try:
+            takeover = tuple(int(x) for x in args.shot_takeover.split(","))
+            assert len(takeover) == 2 and takeover[0] >= 0 and takeover[1] >= 1
+        except (ValueError, AssertionError):
+            p.error("--shot-takeover 는 START,STEPS 다 (START 는 0 이상, STEPS 는 1 이상인 정수)")
+    if args.shot_focus and (not takeover or args.frame_stack > 1):
+        p.error("--shot-focus 는 --shot-takeover 와 함께, --frame-stack 없이 쓴다")
     if args.fire_prior != "none" and not args.aim:
         p.error("--fire-prior 는 --aim 과 함께 쓴다")
     # 학습 환경과 평가 환경이 조준 모델의 상태를 나누지 않게 따로 불러온다
     aims = [load_opponent(args.aim, "aimer", cfg) for _ in range(2)] if args.aim else [None, None]
+    shot_bases = [load_opponent(args.shot_base, "aimer", cfg) for _ in range(2)] if args.shot_base else [None, None]
+    if args.shot_base and shot_bases[0].fire != "rule":
+        p.error("--shot-base 는 쏘는 것을 규칙에 맡긴 조준기 모델이어야 한다")
     if args.aim and aims[0].fire != "rule":
         p.error("--aim 은 쏘는 것을 규칙에 맡긴 조준기 모델이어야 한다")
     other = "fly" if args.side == "aimer" else "aimer"
@@ -231,10 +270,12 @@ def main() -> None:
     train_opponent = load_opponent(spec, other, cfg)
     eval_opponent = load_opponent(spec, other, cfg)
 
-    def build_env(opponent, aim=None) -> gym.Env:
+    def build_env(opponent, aim=None, shot_base=None, focus=False) -> gym.Env:
         if args.side == "aimer":
             return make_env(cfg, action_mode, args.frame_stack, fly=opponent.player, assist=args.assist,
-                            control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior)
+                            control=args.control, fire=args.fire, aim=aim.player if aim else None, fire_prior=args.fire_prior,
+                            shot_base=shot_base.player if shot_base else None, shot_scale=args.shot_scale,
+                            shot_takeover=takeover, shot_focus=focus)
         return make_fly_env(cfg, aimer=opponent.player, frame_stack=args.frame_stack)
 
     name = args.name or (args.algo if args.side == "aimer" else f"fly-{args.algo}")
@@ -251,6 +292,12 @@ def main() -> None:
     }
     if args.aim:
         algo_cfg.update(aim=aims[0].label, firePrior=args.fire_prior)
+    if args.shot_base:
+        algo_cfg.update(shotBase=shot_bases[0].label, shotScale=args.shot_scale)
+        if takeover:
+            algo_cfg.update(shotTakeover=list(takeover))
+        if args.shot_focus:
+            algo_cfg.update(shotFocus=True)
     init_zip = None
     if args.init_from:
         src = Path(args.init_from)
@@ -270,6 +317,16 @@ def main() -> None:
         p.error("--init-critic-steps 는 --init-warmup 과 함께, sac 에서만 쓴다")
     if args.gamma is not None:
         algo_cfg["gamma"] = args.gamma
+    net = None
+    if args.net:
+        if args.init_from:
+            p.error("--net 은 --init-from 과 함께 쓰지 않는다")
+        try:
+            net = [int(x) for x in args.net.split(",")]
+            assert net and all(n > 0 for n in net)
+        except (ValueError, AssertionError):
+            p.error("--net 은 쉼표로 나눈 양의 정수다")
+        algo_cfg["net"] = net
     if args.critic_target != "min":
         if args.algo != "sac":
             p.error("--critic-target mean 은 sac 에서만 쓴다")
@@ -304,6 +361,8 @@ def main() -> None:
         if args.algo != "sac" or args.n_critics < 1:
             p.error("--n-critics 는 sac 에서, 1 이상의 정수로 쓴다")
         algo_cfg["nCritics"] = args.n_critics
+    if net and (nets or args.n_critics is not None):
+        p.error("--net 은 --critic-net, --actor-net, --n-critics 와 함께 쓰지 않는다")
     if args.bc_weight is not None:
         if args.algo != "sac" or not args.init_from or args.bc_weight < 0:
             p.error("--bc-weight 는 sac 에서, --init-from 과 함께, 0 이상의 값으로 쓴다")
@@ -319,7 +378,13 @@ def main() -> None:
         for f in ("model.zip", "config.json"):
             shutil.copy2(src / f, run.dir / "aim" / f)
 
-    env = Monitor(build_env(train_opponent, aims[0]))
+    if args.shot_base:  # 실행 폴더만으로 모델을 다시 쓸 수 있게 바탕 모델을 함께 둔다
+        src = Path(args.shot_base)
+        (run.dir / "shot_base").mkdir()
+        for f in ("model.zip", "config.json"):
+            shutil.copy2(src / f, run.dir / "shot_base" / f)
+
+    env = Monitor(build_env(train_opponent, aims[0], shot_bases[0], focus=args.shot_focus))
     tb_dir = str(run.dir / "tb") if importlib.util.find_spec("tensorboard") else None
     algo_class = ALGOS[args.algo]
     bc_ref = []  # 불러온 actor 의 복사본. 모델을 불러온 뒤에 채운다. 모델의 속성으로 두면 저장 파일에 들어가므로 여기에 둔다
@@ -517,6 +582,8 @@ def main() -> None:
             model.critic, model.critic_target = pol.critic, pol.critic_target
     else:
         kwargs = {} if args.gamma is None else {"gamma": args.gamma}
+        if net:
+            kwargs["policy_kwargs"] = {"net_arch": net}
         if args.target_entropy is not None:
             kwargs["target_entropy"] = args.target_entropy
         if nets or args.n_critics is not None:
@@ -526,7 +593,7 @@ def main() -> None:
         model = algo_class("MlpPolicy", env, seed=args.seed, device=args.device, tensorboard_log=tb_dir, verbose=0, **kwargs)
     meta = {"policy": args.algo, "side": args.side, "opponent": train_opponent.label}
     callback = RecordEvalCallback(
-        run, lambda: build_env(eval_opponent, aims[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
+        run, lambda: build_env(eval_opponent, aims[1], shot_bases[1]), meta, args.eval_every, args.eval_episodes, args.eval_seed
     )
     model.learn(total_timesteps=args.steps, callback=callback, tb_log_name=args.algo)
     model.save(run.dir / "model")
