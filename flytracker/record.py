@@ -11,6 +11,8 @@ runs/
 
 runs/ 는 git 에 올리지 않는다. 저장소에 올릴 실행은 `publish_run()` 으로 published/ 에 복사한다.
 published/ 는 runs/ 와 구조가 같고, index.json 대신 실행마다 run.json(실행 목록의 한 줄)을 둔다.
+올린 실행에는 measured.json(여러 seed 로 잰 결과, 프레임 없이 숫자만)과 그 가운데 기준으로 고른 에피소드
+(episodes/picked/)를 더할 수 있다. `write_measured()` 와 `add_picked_episodes()` 가 쓴다.
 run.json 에는 목록의 한 줄에 더해 실행이 속한 issue(number, title, url)와 올린 사람(author)이 들어간다.
 여러 사람이 각자 실행을 올려도 한 파일을 함께 고치지 않게 하려는 것이다. 목록은 viewer 가 build 할 때 만든다.
 """
@@ -33,6 +35,10 @@ from .world import AXES, UNIT
 
 EPISODE_FORMAT = "flytracker.episode/1"
 INDEX_FORMAT = "flytracker.runs/1"
+MEASURED_FORMAT = "flytracker.measured/1"
+PICK_TAG = "picked"  # 고른 에피소드의 tag. viewer 는 이 tag 의 포획 수를 포획률로 세지 않는다
+# 고르는 기준. 순서가 viewer 에 나오는 순서다
+PICKS = ("fastest", "median", "slowest", "timeout", "most-misfires")
 
 # 항목별 배열로 저장한다. 프레임마다 객체를 두는 것보다 파일이 작다.
 FRAME_KEYS = ("t", "fly", "flyHeading", "aimerC", "aimerLook", "aimerAngles", "visible", "uv", "angleErrDeg", "beamDistMm", "distance", "alarmed", "captureProgress", "firing", "shots", "misfires")
@@ -274,3 +280,83 @@ def issue_info_path(dest_root: str | os.PathLike, number: int) -> Path:
     fly 와 aimer(학습한 모델의 버전 표기, 예: v1), notes(설정에 없는 조건, label 과 value)다.
     """
     return Path(dest_root) / "issues" / f"{number}.json"
+
+
+def pick_seeds(rows: list[dict]) -> list[tuple[str, int]]:
+    """잰 결과에서 재생할 에피소드를 고른다. (기준, seed) 의 목록을 PICKS 순서로 돌려준다.
+
+    rows 는 에피소드마다 {seed, captured, time, misfires} 다. 기준은 다섯이다.
+    fastest, median, slowest 는 포획한 에피소드를 시간순으로 놓았을 때의 처음, 가운데, 끝이다(짝수면 가운데 둘 중 앞).
+    timeout 은 놓친 에피소드 가운데 seed 가 가장 작은 것, most-misfires 는 오발이 가장 많은 것이다.
+    시간이나 오발 수가 같으면 seed 가 작은 쪽을 고른다. 해당하는 에피소드가 없는 기준과,
+    앞 기준이 이미 고른 seed 를 가리키는 기준은 뺀다. 그래서 같은 에피소드가 두 번 나오지 않는다.
+    """
+    caught = sorted((r for r in rows if r["captured"]), key=lambda r: (r["time"], r["seed"]))
+    missed = sorted((r for r in rows if not r["captured"]), key=lambda r: r["seed"])
+    worst = max(rows, key=lambda r: (r["misfires"], -r["seed"]), default=None)
+    chosen = {
+        "fastest": caught[0] if caught else None,
+        "median": caught[(len(caught) - 1) // 2] if caught else None,
+        "slowest": caught[-1] if caught else None,
+        "timeout": missed[0] if missed else None,
+        "most-misfires": worst if worst and worst["misfires"] > 0 else None,
+    }
+    picks, seen = [], set()
+    for name in PICKS:
+        row = chosen[name]
+        if row is not None and row["seed"] not in seen:
+            seen.add(row["seed"])
+            picks.append((name, row["seed"]))
+    return picks
+
+
+def write_measured(dest_root: str | os.PathLike, run_id: str, rows: list[dict], source: str, miss_time: float) -> Path:
+    """올린 실행에 잰 결과를 measured.json 으로 적는다.
+
+    rows 는 에피소드마다 {seed, captured, time, shots, misfires} 다. source 는 그 값이 나온 파일의 저장소 경로이고,
+    miss_time 은 놓친 에피소드를 평균 시간에 넣을 때 치는 값(에피소드 최대 길이, 초)이다. 요약은 viewer 가 build 할 때 낸다.
+    """
+    dest = Path(dest_root) / run_id
+    if not (dest / "run.json").is_file():
+        raise FileNotFoundError(f"{dest} 에 올린 실행이 없다")
+    if not rows:
+        raise ValueError("잰 에피소드가 없다")
+    keys = ("seed", "captured", "time", "shots", "misfires")
+    data = {
+        "format": MEASURED_FORMAT,
+        "source": source,
+        "missTime": miss_time,
+        "episodes": [{k: (bool(r[k]) if k == "captured" else r[k]) for k in keys} for r in sorted(rows, key=lambda r: r["seed"])],
+    }
+    _write_json(dest / "measured.json", data)
+    return dest / "measured.json"
+
+
+def add_picked_episodes(dest_root: str | os.PathLike, run_id: str, items: list[tuple[str, dict]]) -> list[Path]:
+    """올린 실행에 고른 에피소드를 PICK_TAG 로 더한다. items 는 (기준, 에피소드) 의 목록이다.
+
+    episodes.json 의 줄에는 summary 에 더해 seed 와 pick(기준)을 적는다. 전에 더한 고른 에피소드는 지우고 다시 쓰므로
+    여러 번 돌려도 결과가 같다. 원래 올린 에피소드는 건드리지 않는다.
+    """
+    root = Path(dest_root)
+    dest = root / run_id
+    manifest = _read_json(dest / "episodes.json", None)
+    entry = _read_json(dest / "run.json", None)
+    if manifest is None or entry is None:
+        raise FileNotFoundError(f"{dest} 에 올린 실행이 없다")
+    unknown = [name for name, _ in items if name not in PICKS]
+    if unknown:
+        raise ValueError(f"모르는 기준: {', '.join(unknown)}")
+    folder = dest / "episodes" / PICK_TAG
+    if folder.exists():
+        shutil.rmtree(folder)
+    kept = [e for e in manifest["episodes"] if e["tag"] != PICK_TAG]
+    files = []
+    for i, (name, episode) in enumerate(items):
+        rel = f"{run_id}/episodes/{PICK_TAG}/ep_{i:03d}.json"
+        _write_json(root / rel, episode)
+        kept.append({"tag": PICK_TAG, "file": rel, "summary": episode["summary"], "seed": episode["meta"]["seed"], "pick": name})
+        files.append(root / rel)
+    _write_json(dest / "episodes.json", {**manifest, "episodes": kept})
+    _write_json(dest / "run.json", {**entry, "episodeCount": len(kept)})
+    return files

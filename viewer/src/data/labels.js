@@ -4,11 +4,20 @@ const ALGO = { sac: 'SAC', td3: 'TD3', ppo: 'PPO', dqn: 'DQN', 'rule-baseline': 
 
 export const algoLabel = (algo) => ALGO[algo] ?? algo
 
+/** 잰 결과에서 기준으로 고른 에피소드의 tag. flytracker/record.py 의 PICK_TAG 와 같다. */
+export const PICK_TAG = 'picked'
+
+// 고른 기준. flytracker/record.py 의 PICKS 와 같다. 빠르고 느린 것은 포획한 에피소드 가운데서 고른 것이다
+const PICK = { fastest: '가장 빠름', median: '가운데', slowest: '가장 느림', timeout: '놓침', 'most-misfires': '오발 최다' }
+
+export const pickLabel = (pick) => PICK[pick] ?? pick
+
 export function tagLabel(tag) {
   if (tag === 'free-flight') return '비행 관찰'
   if (tag === 'tracking-observation') return '추적 관찰'
   if (tag === 'neural-tracking') return '신경 초파리 추적'
   if (tag === 'baseline') return '기준선'
+  if (tag === PICK_TAG) return '고른 에피소드'
   const m = /^step_(\d+)$/.exec(tag)
   if (!m) return tag
   const step = Number(m[1])

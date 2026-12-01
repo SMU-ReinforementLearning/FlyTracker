@@ -11,6 +11,7 @@
   ],
   "notes": [
     { "label": "에피소드 seed", "value": "실행마다 10000~10002" },
+    { "label": "고른 에피소드", "value": "규칙 초파리 실행 넷에는 seed 20000~20199로 잰 200개 가운데 기준으로 고른 에피소드가 4~5개씩 더 있다. 기준은 가장 빠름, 가운데, 가장 느림, 놓침, 오발 최다이다" },
     { "label": "v1의 모델", "value": "#51의 sac-beam-assist 최종 모델 셋(학습 seed 0, 1, 2). 환경 버전 5에서 규칙 초파리 상대로 1,000,000 step 학습했다" },
     { "label": "판정 문서", "value": "docs/issues/feature/72-feature-aimer-v1-sac-rule-trigger/gate.md" },
     { "label": "수치를 잰 자료", "value": "docs/issues/feature/72-feature-aimer-v1-sac-rule-trigger/data 폴더에 에피소드별, 발별 CSV와 다시 재는 명령이 있다" },

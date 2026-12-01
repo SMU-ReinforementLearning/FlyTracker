@@ -60,6 +60,9 @@ viewer 코드에서는 `viewer/src/data/labels.js`가 이 표를 따른다.
 | map of issues by area and by what each one builds on | 계보 | 트리, 로드맵, 타임라인 | 첫 화면의 제목이자 사이드바 맨 위 줄 (#77) |
 | area an issue mainly changed | 초파리, 조준기, 환경 | 플라이, 에이머, 조건 | 계보의 세로줄 이름이자 사이드바의 구역 제목. 이 순서로 쓴다 (#77, #81) |
 | another area an issue also changed | 조준기도 바꿈 | 조준기 포함, + 조준기 | 계보 노드의 아랫줄. 영역 이름 뒤에 "도 바꿈" (#77) |
+| results measured over many seeds, numbers only | 측정 | 평가 결과, 벤치마크 | 실행 패널 맨 위의 제목 "에피소드 200개 측정". 값은 포획률, 포획 시간, 에피소드마다 오발 (#79) |
+| episodes picked from the measured ones by a rule | 고른 에피소드 | 대표 에피소드, 샘플 | 실행 패널의 에피소드 묶음 이름 (#79) |
+| why an episode was picked | 가장 빠름, 가운데, 가장 느림, 놓침, 오발 최다 | 최고, 중앙값, 최악, 실패 | 고른 에피소드 줄의 앞머리. 빠르고 느린 것은 포획한 에피소드 가운데서 고른다 (#79) |
 | version an issue raised, shown on a lineage node | 환경 버전 3, 조준기 v1, 규칙 초파리 | 환경 v3, env 3, 조준기 버전 1 | 계보 노드 맨 위의 표시. 환경은 "환경 버전 N", 조준기는 "조준기 vN", 초파리는 종류 이름이다. 영역 이름 옆의 지금 상태는 "버전 6", "v1", "규칙, 신경"으로 줄인다 (#80) |
 | episodes captured out of episodes run, on a lineage node | 포획 5/200 | 5/200 포획, 포획률 2.5% | 계보 노드의 수치 줄에만 쓴다. 문장에서는 "200개 가운데 5개" (#80) |
 | whether a run was recorded during training or replays a trained model | 기록 | 종류, 타입, 모드 | 실험 목록의 칸과 실행 패널의 줄. 값은 "학습"(학습하는 동안 checkpoint마다 기록한 실행) 또는 "평가"(학습을 마친 모델을 다시 돌린 실행). 사이드바에서는 둘이 섞인 묶음의 소제목이다. 기준선과 관찰 기록에는 나오지 않는다 (#94) |
@@ -98,6 +101,7 @@ viewer 코드에서는 `viewer/src/data/labels.js`가 이 표를 따른다.
 - 2026-11-17: 발, 오발, 쏘는 중 추가 (#69)
 - 2026-11-18: 쏘는 방식, 쏘는 기준, 한 발 길이 추가 (#72)
 - 2026-11-19: 계보 추가 (#77)
+- 2026-11-20: 측정, 고른 에피소드와 고른 기준 다섯 추가 (#79)
 - 2026-11-25: 계보 노드의 버전 표시와 수치 표기 추가 (#80)
 - 2026-11-25: 영역 이름을 사이드바의 구역 제목으로도 쓴다고 적음 (#81)
 - 2026-11-26: 돌리는 행동, 조준을 맡은 모델, 오발 벌점 추가. 쏘는 방식에 값 하나 추가 (#88)

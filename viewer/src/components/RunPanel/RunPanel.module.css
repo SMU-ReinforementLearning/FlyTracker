@@ -136,6 +136,17 @@
   color: var(--color-text-tertiary);
 }
 
+/* 고른 에피소드는 번호 대신 고른 기준을 적는다. 가장 긴 "가장 느림"에 폭을 맞춘다 */
+.pick {
+  flex: none;
+  min-width: 6.4rem;
+  color: var(--color-text-secondary);
+}
+
+.item[aria-current='true'] .pick {
+  color: var(--color-text-on-accent-secondary);
+}
+
 .outcome {
   flex: 1;
   min-width: 0;

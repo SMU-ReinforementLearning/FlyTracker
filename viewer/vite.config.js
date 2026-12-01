@@ -9,10 +9,12 @@ import { defineConfig } from 'vite'
 //   build: published/ 만 dist/runs/ 에 넣는다. Cloudflare 에 올라가는 것은 이것뿐이다.
 // published/ 에는 index.json 이 없다. 실행마다 있는 run.json 을 모아 목록을 만든다(flytracker/record.py).
 // 목록의 실행마다 checkpoint 별 요약(checkpoints)을 붙인다. 화면이 에피소드 파일을 다 받지 않고 학습 곡선을 그리게 하려는 것이다.
+// measured.json 이 있는 실행에는 그 요약(measured)도 붙인다. 화면은 이것이 있으면 포획률을 여기서 읽는다.
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const RUNS_DIR = path.join(ROOT, 'runs')
 const PUBLISHED_DIR = path.join(ROOT, 'published')
 const INDEX_FORMAT = 'flytracker.runs/1'
+const PICK_TAG = 'picked' // flytracker/record.py 의 PICK_TAG
 
 async function readJson(file, fallback) {
   try {
@@ -58,6 +60,7 @@ const mean = (xs) => (xs.length ? round4(xs.reduce((a, b) => a + b, 0) / xs.leng
 export function checkpointsOf(manifest) {
   const byTag = new Map()
   for (const e of manifest?.episodes ?? []) {
+    if (e.tag === PICK_TAG) continue // 기준으로 고른 에피소드다. 놓친 것을 일부러 넣었으므로 포획률을 세지 않는다
     if (!byTag.has(e.tag)) byTag.set(e.tag, [])
     byTag.get(e.tag).push(e.summary ?? {})
   }
@@ -76,9 +79,32 @@ export function checkpointsOf(manifest) {
     .sort((a, b) => (a.step ?? -1) - (b.step ?? -1))
 }
 
+/**
+ * measured.json(여러 seed 로 잰 결과)의 요약. 파일이 없으면 null.
+ * meanCaptureTime 은 포획한 에피소드만의 평균이고, meanTime 은 놓친 에피소드를 missTime 으로 쳐서 낸 평균이다.
+ * misfires 는 에피소드마다 오발 수의 평균, seeds 는 [가장 작은 seed, 가장 큰 seed] 다.
+ */
+export function measuredOf(data) {
+  const list = data?.episodes ?? []
+  if (!list.length) return null
+  const caught = list.filter((e) => e.captured)
+  const seeds = list.map((e) => e.seed)
+  return {
+    episodes: list.length,
+    captured: caught.length,
+    meanCaptureTime: mean(caught.map((e) => e.time)),
+    meanTime: mean(list.map((e) => (e.captured ? e.time : data.missTime))),
+    misfires: mean(list.map((e) => e.misfires)),
+    seeds: [Math.min(...seeds), Math.max(...seeds)],
+    source: data.source ?? null,
+  }
+}
+
 async function withCheckpoints(entry, root) {
   const manifest = await readJson(path.join(root, entry.id, 'episodes.json'), null)
-  return { ...entry, checkpoints: checkpointsOf(manifest) }
+  // 잰 결과는 published/ 에만 있다. runs/ 에 같은 id 의 실행이 있어도 거기서 읽는다
+  const measured = measuredOf(await readJson(path.join(PUBLISHED_DIR, entry.id, 'measured.json'), null))
+  return { ...entry, checkpoints: checkpointsOf(manifest), ...(measured && { measured }) }
 }
 
 async function publishedRuns() {

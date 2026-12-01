@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { cellText, recordLabel, seedLabel } from '../../data/experiment.js'
 import { percent, shortDate } from '../../data/labels.js'
 import { issueName } from '../../data/lineage.js'
-import { byCreatedAt, lastCheckpoint, matchesQuery, NO_ISSUE, rateOf, sectionsByLane, steppedCheckpoints } from '../../data/runs.js'
+import { byCreatedAt, matchesQuery, NO_ISSUE, rateOf, runRate, sectionsByLane, steppedCheckpoints } from '../../data/runs.js'
 import { useCombinations } from '../../data/useIssueData.js'
 import { ListRow, RowList } from '../ListRow/ListRow.jsx'
 import styles from './Sidebar.module.css'
@@ -45,8 +45,7 @@ function Chevron() {
  * 초파리, 조준기, 환경, 실행 이름, 올린 사람, 만든 때는 마우스를 올리면 나온다.
  */
 function RunRow({ run, combo, seed, lettered, selected, onSelect }) {
-  const last = lastCheckpoint(run)
-  const rate = rateOf(last)
+  const rate = runRate(run)
   const observing = ['free-flight', 'tracking-observation'].includes(run.algo)
   const letter = lettered && combo ? combo.letter : null
   const name = seedLabel(seed) ?? run.name // issue 화면의 표에서 실행 칸의 버튼에 적는 이름과 같다
