@@ -62,6 +62,7 @@
      Details live in the doc's "Current State" block, never here.
      Remove the line as the last commit on the branch before merge — a protected
      branch cannot be edited afterwards (git-rules.md, post-PR cleanup gate). -->
+- `79-feature-viewer-measured-results-picked-episodes` — `docs/issues/feature/79-feature-viewer-measured-results-picked-episodes.md` — viewer에 seed 200개 측정 결과를 올리고 재생할 에피소드를 기준으로 고르기
 
 ## Environment (repo slot)
 

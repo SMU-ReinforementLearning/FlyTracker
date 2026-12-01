@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { variationsOf } from '../../data/experiment.js'
 import { algoLabel, percent, shortDate } from '../../data/labels.js'
 import { issueName } from '../../data/lineage.js'
-import { byCreatedAt, lastCheckpoint, matchesQuery, NO_ISSUE, rateOf, steppedCheckpoints } from '../../data/runs.js'
+import { byCreatedAt, matchesQuery, NO_ISSUE, rateOf, runRate, steppedCheckpoints } from '../../data/runs.js'
 import { useConfigs, useIssueInfo } from '../../data/useIssueData.js'
 import { ListRow, RowList } from '../ListRow/ListRow.jsx'
 import styles from './Sidebar.module.css'
@@ -40,8 +40,7 @@ function Chevron() {
 
 /** label 은 variation 안에서 실행을 가르는 이름(학습 seed)이다. 없으면 실행 이름을 적는다. */
 function RunRow({ run, label, selected, onSelect }) {
-  const last = lastCheckpoint(run)
-  const rate = rateOf(last)
+  const rate = runRate(run)
   const meta = [algoLabel(run.algo), run.author].filter(Boolean).join(' · ')
   return (
     <ListRow current={selected} onClick={() => onSelect(run.id)} className={styles.row} title={label ? run.name : undefined}>

@@ -51,6 +51,31 @@ def play(env: EpisodeRecorder, player, seed: int) -> dict:
     return env.last_episode
 
 
+def describe(aimer_arg: str, aimer, cfg):
+    """What a run of this aimer records: (aimer name, policy, episode tag, algo config, episode meta, notes).
+
+    `aimer_arg` is `baseline` or a run folder; `aimer` is what `load_opponent` built from it.
+    Also used by `publish_measured.py`, so the episodes it re-records carry the same meta as the run's own.
+    """
+    if aimer_arg == BASELINE:
+        notes = f"rule baseline aimer, fly {stimulus_label(cfg)}"
+        return BASELINE, "rule-baseline", BASELINE, {"name": "rule-baseline"}, {"policy": "rule-baseline"}, notes
+    src = Path(aimer_arg)
+    trained = json.loads((src / "config.json").read_text(encoding="utf-8"))
+    algo = trained["algo"]
+    aimer_name = src.name.split("_", 2)[-1]  # run id is <date>_<time>_<name>
+    policy, steps = algo["name"], int(algo["steps"])
+    # `opponent` stays what the model was trained against; the fly of this run is in env.fly_model
+    algo_cfg = {**algo, "model": src.name, "trainedEnvVersion": trained.get("envVersion", 1), "fire": aimer.fire}
+    meta = {"policy": policy, "side": "aimer", "opponent": cfg.fly_model, "step": steps}
+    notes = (
+        f"{aimer_name} final model (trained against the {algo.get('opponent', 'rule')} fly, "
+        f"env version {algo_cfg['trainedEnvVersion']}{', fires by the baseline rule' if aimer.fire == 'rule' else ''}), "
+        f"fly {stimulus_label(cfg)}"
+    )
+    return aimer_name, policy, f"step_{steps:07d}", algo_cfg, meta, notes
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("aimer", help="baseline, or a run folder holding model.zip and config.json")
@@ -68,27 +93,8 @@ def main() -> None:
     except (ValueError, FileNotFoundError) as e:
         p.error(str(e))
 
-    seeds = f"{args.seed}-{args.seed + args.episodes - 1}"
-    if args.aimer == BASELINE:
-        aimer_name, policy, tag = BASELINE, "rule-baseline", BASELINE
-        algo_cfg = {"name": "rule-baseline"}
-        meta = {"policy": policy}
-        notes = f"rule baseline aimer, fly {stimulus_label(cfg)}, seeds {seeds}"
-    else:
-        src = Path(args.aimer)
-        trained = json.loads((src / "config.json").read_text(encoding="utf-8"))
-        algo = trained["algo"]
-        aimer_name = src.name.split("_", 2)[-1]  # run id is <date>_<time>_<name>
-        policy, steps = algo["name"], int(algo["steps"])
-        tag = f"step_{steps:07d}"
-        # `opponent` stays what the model was trained against; the fly of this run is in env.fly_model
-        algo_cfg = {**algo, "model": src.name, "trainedEnvVersion": trained.get("envVersion", 1), "fire": aimer.fire}
-        meta = {"policy": policy, "side": "aimer", "opponent": cfg.fly_model, "step": steps}
-        notes = (
-            f"{aimer_name} final model (trained against the {algo.get('opponent', 'rule')} fly, "
-            f"env version {algo_cfg['trainedEnvVersion']}{', fires by the baseline rule' if aimer.fire == 'rule' else ''}), "
-            f"fly {stimulus_label(cfg)}, seeds {seeds}"
-        )
+    aimer_name, policy, tag, algo_cfg, meta, notes = describe(args.aimer, aimer, cfg)
+    notes += f", seeds {args.seed}-{args.seed + args.episodes - 1}"
 
     env = EpisodeRecorder(FlyChaseEnv(cfg), meta=meta)
     run = None

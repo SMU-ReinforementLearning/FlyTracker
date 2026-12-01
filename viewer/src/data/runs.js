@@ -7,7 +7,13 @@ export const NO_ISSUE = 'none'
 /** checkpoint 의 포획률(0~1). 에피소드가 없으면 null. */
 export const rateOf = (c) => (c && c.episodes ? c.captured / c.episodes : null)
 
-export const lastCheckpoint = (run) => run.checkpoints?.at(-1) ?? null
+/**
+ * 실행의 포획률(0~1). 여러 seed 로 잰 결과(measured)가 있으면 그것으로 낸다.
+ * 없으면 마지막 checkpoint 의 평가 에피소드로 낸다. 그쪽은 대개 3개라서 견줄 근거로는 약하다.
+ */
+export const runRate = (run) => (run.measured ? run.measured.captured / run.measured.episodes : rateOf(lastCheckpoint(run)))
+
+export const lastCheckpoint =(run) => run.checkpoints?.at(-1) ?? null
 
 /** 학습 step 이 있는 checkpoint 만. 기준선처럼 step 이 없는 것은 곡선에 점으로 찍지 못한다. */
 export const steppedCheckpoints = (run) => (run.checkpoints ?? []).filter((c) => c.step !== null)

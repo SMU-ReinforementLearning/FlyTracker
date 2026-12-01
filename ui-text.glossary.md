@@ -48,6 +48,9 @@ viewer 코드에서는 `viewer/src/data/labels.js`가 이 표를 따른다.
 | aim stimulus on or off | 자극 켬, 자극 끔 | 자극 있음, 자극 없음 | 신경 초파리 설정의 "자극" 줄의 값이고 variation 이름에 붙는다 (#72) |
 | map of issues by area and by what each one builds on | 계보 | 트리, 로드맵, 타임라인 | 첫 화면의 제목이자 사이드바 맨 위 줄 (#77) |
 | another area an issue also changed | 조준기도 바꿈 | 조준기 포함, + 조준기 | 계보 노드의 아랫줄. 영역 이름 뒤에 "도 바꿈" (#77) |
+| results measured over many seeds, numbers only | 측정 | 평가 결과, 벤치마크 | 실행 패널 맨 위의 제목 "에피소드 200개 측정". 값은 포획률, 포획 시간, 에피소드마다 오발 (#79) |
+| episodes picked from the measured ones by a rule | 고른 에피소드 | 대표 에피소드, 샘플 | 실행 패널의 에피소드 묶음 이름 (#79) |
+| why an episode was picked | 가장 빠름, 가운데, 가장 느림, 놓침, 오발 최다 | 최고, 중앙값, 최악, 실패 | 고른 에피소드 줄의 앞머리. 빠르고 느린 것은 포획한 에피소드 가운데서 고른다 (#79) |
 | training seed | 학습 seed | 시드 | 알고리즘 설정의 `seed` |
 | seeds of recorded episodes | 에피소드 seed | 평가 시드 | 설명 파일의 `notes`에 적는다 |
 
@@ -80,3 +83,4 @@ viewer 코드에서는 `viewer/src/data/labels.js`가 이 표를 따른다.
 - 2026-11-17: 발, 오발, 쏘는 중 추가 (#69)
 - 2026-11-18: 쏘는 방식, 쏘는 기준, 한 발 길이 추가 (#72)
 - 2026-11-19: 계보 추가 (#77)
+- 2026-11-20: 측정, 고른 에피소드와 고른 기준 다섯 추가 (#79)

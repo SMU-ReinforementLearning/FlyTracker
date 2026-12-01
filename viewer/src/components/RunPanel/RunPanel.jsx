@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { percent, seconds, signed, tagLabel } from '../../data/labels.js'
+import { percent, PICK_TAG, pickLabel, seconds, signed, tagLabel } from '../../data/labels.js'
 import { rateOf, steppedCheckpoints } from '../../data/runs.js'
 import { togglePlay } from '../../playback/clock.js'
 import { CurveChart } from '../CurveChart/CurveChart.jsx'
@@ -29,6 +29,34 @@ function Stats({ checkpoint }) {
   return (
     <section aria-label={tagLabel(checkpoint.tag)}>
       <h2 className={styles.title}>{tagLabel(checkpoint.tag)}</h2>
+      <dl className={styles.stats}>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.stat}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+/**
+ * 여러 seed 로 잰 결과의 요약. 이것이 있는 실행은 checkpoint 의 수치 대신 이것을 보인다.
+ * checkpoint 의 수치는 올린 에피소드 몇 개로 낸 것이라, 둘을 나란히 두면 어느 포획률을 믿을지 알 수 없다.
+ */
+function Measured({ measured }) {
+  const title = `에피소드 ${measured.episodes}개 측정`
+  const rows = [
+    ['포획률', percent(measured.captured / measured.episodes)],
+    ['포획 시간', measured.meanCaptureTime === null ? '없음' : seconds(measured.meanCaptureTime)],
+    ['에피소드마다 오발', `${measured.misfires.toFixed(2)}발`],
+  ]
+  return (
+    <section aria-label={title}>
+      <h2 className={styles.title} title={`에피소드 seed ${measured.seeds[0]}~${measured.seeds[1]}`}>
+        {title}
+      </h2>
       <dl className={styles.stats}>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.stat}>
@@ -117,7 +145,8 @@ function EpisodeList({ grid, sel, onSelect }) {
       {grid.map((row, r) => {
         const open = isOpen(row.tag)
         const captured = row.items.filter((e) => e.summary.captured).length
-        const observing = row.items.every((e) => e.summary.result === 'observation_complete')
+        // 고른 에피소드는 놓친 것을 일부러 넣은 묶음이라 포획 수를 세지 않고 개수만 적는다
+        const observing = row.tag === PICK_TAG || row.items.every((e) => e.summary.result === 'observation_complete')
         return (
           <section key={row.tag} className={styles.group} aria-label={tagLabel(row.tag)}>
             <button
@@ -129,7 +158,7 @@ function EpisodeList({ grid, sel, onSelect }) {
             >
               <Chevron />
               <span className={styles.tag}>{tagLabel(row.tag)}</span>
-              <span className={styles.count} aria-label={observing ? `관찰 ${row.items.length}개` : `포획 ${captured}, 전체 ${row.items.length}`}>
+              <span className={styles.count} aria-label={observing ? `에피소드 ${row.items.length}개` : `포획 ${captured}, 전체 ${row.items.length}`}>
                 {observing ? `${row.items.length}개` : `${captured} / ${row.items.length}`}
               </span>
             </button>
@@ -137,7 +166,7 @@ function EpisodeList({ grid, sel, onSelect }) {
               <RowList>
                 {row.items.map((e, k) => (
                   <ListRow key={e.file} current={r === sel.r && k === sel.k} onClick={() => onSelect(r, k, false)} className={styles.item}>
-                    <span className={styles.num}>{k + 1}</span>
+                    {e.pick ? <span className={styles.pick} title={`에피소드 seed ${e.seed}`}>{pickLabel(e.pick)}</span> : <span className={styles.num}>{k + 1}</span>}
                     <Outcome captured={e.summary.captured} className={styles.outcome}>
                       {e.summary.result === 'observation_complete' ? `관찰 ${seconds(e.summary.duration)}` : e.summary.captured ? `포획 ${seconds(e.summary.duration)}` : '시간 초과'}
                     </Outcome>
@@ -172,7 +201,7 @@ export function RunPanel({ run, grid, sel, onSelect }) {
 
   return (
     <aside className={styles.panel} aria-label="실행 요약과 에피소드">
-      {checkpoint && !['free-flight', 'tracking-observation'].includes(run.algo) && <Stats checkpoint={checkpoint} />}
+      {run.measured ? <Measured measured={run.measured} /> : checkpoint && !['free-flight', 'tracking-observation'].includes(run.algo) && <Stats checkpoint={checkpoint} />}
       {stepped.length >= 2 && (
         <section className={styles.section} aria-label="학습 곡선">
           <MetricSwitch metric={metric} onChange={setMetric} />
