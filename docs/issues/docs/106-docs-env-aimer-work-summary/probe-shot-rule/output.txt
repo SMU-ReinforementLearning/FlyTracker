@@ -1,0 +1,14 @@
+2026-11-25_131050_accel-pen-rule-s0 v2: capture 172/200 time 4.697s
+2026-11-25_131050_accel-pen-rule-s0 v2+shot-rule: capture 184/200 time 4.182s
+2026-11-25_131049_accel-pen-rule-s1 v2: capture 160/200 time 5.074s
+2026-11-25_131049_accel-pen-rule-s1 v2+shot-rule: capture 179/200 time 4.458s
+2026-11-25_131049_accel-pen-rule-s2 v2: capture 174/200 time 4.784s
+2026-11-25_131049_accel-pen-rule-s2 v2+shot-rule: capture 186/200 time 4.060s
+v2: capture 506/600 (0.843) time 4.852s shots/ep 7.07 grazes/ep 5.933 wall/ep 0.257
+v2+shot-rule: capture 549/600 (0.915) time 4.233s shots/ep 5.84 grazes/ep 4.805 wall/ep 0.108
+time: delta -0.6184 95% CI [-0.7829, -0.4668] P(hybrid better) 1.000
+capture: delta +0.0717 95% CI [+0.0433, +0.1017] P(hybrid better) 1.000
+
+2026-11-25_131050_accel-pen-rule-s0 model.zip sha256 9836be4f13440a196896f2cd8bb00ebc1732bde09f1ab99a419f3515b69f4d81
+2026-11-25_131049_accel-pen-rule-s1 model.zip sha256 e2f33b51abcca5a63339dcaeba6c806ea13778f08bdef209e0ebee3c432eae49
+2026-11-25_131049_accel-pen-rule-s2 model.zip sha256 804af38f1eeb4b5f116e548d54f494eeffe581add29d5ca1b0bcab76ed67a02d

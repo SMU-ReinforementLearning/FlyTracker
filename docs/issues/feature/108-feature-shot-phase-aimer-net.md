@@ -32,6 +32,8 @@ Train a second network that turns the aimer only while a shot is on, keep aimer 
 - [ ] If a candidate is adopted: README, viewer data and `published/issues/108.json`.
 
 ## Current State
+2026-12-01 — MERGED TO MAIN SO FAR, issue open. The user ordered the merge of the open branches and chose this one ("#108 지금까지"). origin/main (with #103's second PR) is merged into the branch; `--net` and main's `--critic-net` / `--actor-net` / `--n-critics` now coexist and `--net` refuses to be combined with them. The pointer and the registry row stay because the issue continues. Still open: which follow-up to run, and the write-up of v2 + flee-rule as the next aimer (no published runs, so no `published/issues/108.json` is required yet).
+
 2026-12-01 03:09 UTC — `gate-long.md` COMPLETE, nothing adopted by training. Best learned setting: gamma 0, 256,256 (0.852 / 4.860 s, level with v2 alone); every gamma above 0, and the 512 network, are worse; longer training does not close the gap to v2 + flee-rule (0.960 / 3.732 s). No instance is rented. Open for the user: what to try next (capture bonus, imitation start, telling the network the fly is fleeing) and whether to write up v2 + flee-rule as the next aimer (README, viewer data, `published/issues/108.json` not written). Nothing is pushed.
 
 2026-11-30 14:54 UTC — PARTLY JUDGED, instance 63308744 STILL RUNNING AND COSTING: `gate-long.md` Verdict has the five 256,256 candidates (none passes; gamma 0 best at 0.852 / 4.860 s, longer training not shown to help on time, every gamma above 0 worse). The three `long15-g0-n512` runs were at 200,000 of 1,000,000 steps at 14:24 UTC, about 50 minutes per 50,000 steps. Next: when `/root/ft108l/state/RESULTS_READY` exists, `bash runs/_ops108/fetch4.sh` until FETCHED and CKPT COMPLETE, destroy the instance, check the gate files are unchanged (`git status`), `boot2.sh long15-g0-n512:v2-flee-rule`, `boot4.sh long15-g0-n512:long15-g0 long15-g0-n512:focus15-g0-n512`, fill the last Verdict section. Nothing is pushed.
@@ -280,6 +282,18 @@ v2 models: `C:\\Users\\neighbor\\Documents\\Code\\Github\\FlyTracker-88\\runs\\g
 #### Notes
 - Instance 63308744 destroyed after the fetch (about 16 h, about $4.3); `vastai show instances` listed none. The first `vastai destroy` call was aborted by its confirmation prompt and was repeated with the confirmation.
 - Models in `runs/g108l/` (gitignored, this worktree only).
+- Not reviewed by a second reader.
+
+### merge: main을 #108 branch에 합치고 README에 발사 후 조준 옵션 적기 (#108)
+> why: the user ordered the merge of the work so far
+#### Scope
+- Merge commit of origin/main; `scripts/train.py` (conflict in the argument list, both sides kept; error when `--net` meets `--critic-net`, `--actor-net` or `--n-critics`), `docs/issues/README.md` (both rows kept), `README.md` (one paragraph on `--shot-base`, `--shot-scale`, `--shot-takeover`, `--shot-focus`, `--net`, one on the result).
+#### Changes
+- No behaviour change for the commands used in the gates.
+#### Verification
+- Whole test suite on the merged tree: 300 passed, 1 skipped, 1 failed. The failure is `tests/test_viewer_attitude.py`, which runs node against `viewer/node_modules`; this worktree has no `viewer/node_modules`. The same test passed in the #103 worktree (288 passed there, on main's code before this branch). This branch does not touch `viewer/`.
+#### Notes
+- The combination error for `--net` has no unit test.
 - Not reviewed by a second reader.
 
 ## Management Notes

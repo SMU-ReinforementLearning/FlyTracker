@@ -8,6 +8,7 @@ from dataclasses import fields, replace
 
 from flytracker import EnvConfig, EpisodeRecorder
 from flytracker.env import RewardWeights
+from flytracker.fly import FlyParams
 from flytracker.camera import CameraIntrinsics
 from flytracker.neural_fly import NeuralConfig
 from flytracker.flight_profiles import PROFILE_ID, ORIGINAL_PROFILE_ID
@@ -46,6 +47,8 @@ def add_env_args(p: argparse.ArgumentParser) -> None:
         help="포획 거리 (m). 없으면 거리 조건 없음",
     )
     g.add_argument("--max-seconds", type=float, default=EnvConfig.max_seconds)
+    g.add_argument("--no-beam-reaction", action="store_true",
+                   help="규칙 초파리가 쏘는 빔에 놀라지 않게 한다 (환경 버전 6 의 초파리). 기본은 놀란다")
     g.add_argument(
         "--reward",
         nargs="+",
@@ -76,6 +79,7 @@ def config_from_args(args: argparse.Namespace) -> EnvConfig:
         capture_range=args.capture_range,
         camera=CameraIntrinsics(fov_v_deg=args.fov),
         max_seconds=args.max_seconds,
+        fly=replace(FlyParams(), evade_laser=not getattr(args, "no_beam_reaction", False)),
         start_facing_fly=args.start_facing_fly,
         fly_model=args.fly_model,
         neural=NeuralConfig(source_root=args.neural_source, data_dir=args.neural_data, profile_id=getattr(args,"neural_profile",PROFILE_ID)),
