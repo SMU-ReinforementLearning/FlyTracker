@@ -28,7 +28,7 @@ Land the post-merge edits of the #106 manuscript and its two ledgers on main so 
 - [x] No code changed, so `uv run pytest` is not needed (2026-12-02 KST)
 
 ## Current State
-Edits applied from the #106 worktree as one patch. Nothing else is planned on this branch.
+Edits applied from the #106 worktree as one patch and committed. What remains is the pointer removal, then the PR.
 
 ## Work Log
 <!-- one `### <commit title>` per commit, written BEFORE the commit and staged with it -->

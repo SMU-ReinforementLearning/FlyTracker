@@ -68,7 +68,11 @@
 | 레이저 가정 | 빔 지름 2.5mm, 출력 500mW, 치사 에너지 74mJ | feature/42 laser-capture-condition.md |
 | 규칙 초파리 | 평균 약 0.3m/s, 직선과 급선회 | docs/82 aimer-history.md 기준선 탐색 |
 | 빔에 놀라는 반응 | 0.06초 뒤 방향 전환, 0.3초 동안 1.6배 | README 에피소드 |
-| 관측 | 18차원. 초파리 정보 12, 포획기 상태 6 | docs/82 aimer-history.md 관측 구성 |
+| 관측 | 18차원. 지금 보이는 초파리 6, 기억 장치의 값 6, 포획기 상태 6. 발사를 규칙에 맡긴 모델에는 발사 1회의 남은 시간을 뺀 17차원. 버전 2는 13차원, 버전 5는 17차원 | docs/82 aimer-history.md 관측 구성, `flytracker/wrappers.py` `RuleFire`, commit 8e63f40과 d06bc53의 `flytracker/env.py` `OBS_FIELDS` |
+| state | 규칙 초파리 22차원, 포획기 4, 레이저 3, 직전 행동 3, 경과 시간 1. 기억 장치의 값 6차원(마지막으로 본 위치 3, 놓친 뒤 지난 시간 1, 초파리 방향의 각속도 2)은 state가 아니라 포획기가 가진 값으로 둔다 | `flytracker/fly.py` `Fly.__init__`, `flytracker/aimer.py`, `flytracker/env.py` `reset` |
+| 할인 | 할인율 0.99. 100 step(2초) 뒤의 보상은 0.37배(0.99의 100제곱 0.366) | Stable-Baselines3 2.9.2 SAC 기본값 |
+| 기준 entropy | −(모델이 내는 행동 값의 수). −2, −3, −1 | Stable-Baselines3 2.9.2 `sac/sac.py` `target_entropy` |
+| 발사만 학습 | 500,000 step, 최근 관측 4개 | feature/88 gate-fire.md |
 | 확대한 조준 오차 | 1.25mm가 2m 거리에서 0.036° | docs/82 aimer-history.md |
 | 보상 | 시간 0.01, 안 보임 0.15, 빔까지 거리 0~0.1, 포획 10 | docs/82 aimer-history.md 보상 구성 |
 | 벌점 비교 | 12.5mm에서 1.25mm로 좁힐 때 조준 오차 벌점 0.0008, 빔까지 거리 벌점 0.026 감소 | docs/82 aimer-history.md 빔까지 거리 벌점 |
@@ -76,7 +80,7 @@
 | 행동 변화 벌점 | 기본 0.01, 포획기 v2의 조건은 1.0 | README 각가속도로 학습한 조준기 |
 | 학습 | SAC, 1,000,000 step, 학습 seed 0, 1, 2, Stable-Baselines3 기본값 | docs/82 aimer-history.md 학습과 판정 |
 | 카메라 | 세로 시야각 40°, 화면 비율 4:3 | docs/82 aimer-history.md 조준기와 초파리, README 조준기 |
-| 판정 | paired bootstrap 10,000회, P 0.90 이상. 포획률 97% 이상(#35, #51, #72, #88). #91은 포획기 v1보다 뚜렷이 덜 포획하지 않을 것 | feature/35, 51, 72, 88, 91, 101의 gate.md |
+| 판정 | paired bootstrap 10,000회, P 0.90 이상. 다시 뽑는 단위는 에피소드 200개, 후보 값은 에피소드마다 세 모델의 평균. 포획률 97% 이상(#35, #51, #72, #88). #91과 #101은 비교 대상보다 덜 놓칠 P 0.10 이상(#91의 값 0.998). 모델 하나라도 P 0.50 미만이면 보류. #101의 발사 판정은 평균 시간 + 비접촉 오발 1회마다 1초 | feature/35, 51, 72, 88, 91, 101의 gate.md |
 | 변경 날짜 | #1 2026-11-04, #7과 #9 2026-11-09, #34 2026-11-12, #42와 #45와 #49 2026-11-15, #69 2026-11-17, #91 2026-11-26 | `viewer/src/data/history.js` |
 | 신경 초파리의 배율 | 81개 그룹, 0.5~2. 진화 전략 16세대 | feature/59 vast-calibrated-training-20261123.md 학습과 판정 |
 | 자극 | 2.5° 안에 0.12초 머물면 0.25초 제시, 에피소드마다 세 번까지 | feature/59 vast-calibrated-training-20261123.md 학습과 판정 |
