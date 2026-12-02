@@ -4,7 +4,7 @@
 - Issue: #116
 - Branch: `116-docs-env-aimer-summary-state-obs-fix`
 - Umbrella: (none)
-- Status: in progress
+- Status: done
 - Follows: #106 (the manuscript `docs/issues/docs/106-docs-env-aimer-work-summary/env-aimer-summary.md` was merged there; these edits were made in its worktree after the merge)
 
 ## Summary
@@ -28,7 +28,7 @@ Land the post-merge edits of the #106 manuscript and its two ledgers on main so 
 - [x] No code changed, so `uv run pytest` is not needed (2026-12-02 KST)
 
 ## Current State
-Edits applied from the #106 worktree as one patch and committed. What remains is the pointer removal, then the PR.
+Done. The edits are committed and the pointer line is removed; the PR follows this commit.
 
 ## Work Log
 <!-- one `### <commit title>` per commit, written BEFORE the commit and staged with it -->
@@ -61,6 +61,17 @@ The manuscript and its term and fact ledgers.
 `git diff` against the #106 worktree's working copy is empty for the three files, apart from one trailing space removed here. Rendering of the changed equations on the served page was not re-checked in this session.
 #### Notes
 Some of these edits were made by a parallel session in the same worktree; they are carried as found.
+
+### chore: 문서 수정을 마치고 pointer 줄 지우기 (#116)
+> why: the base branch takes changes only through PRs, so the pointer must leave in the branch's last commit
+#### Scope
+`AGENTS.md`, registry row, this document.
+#### Changes
+Pointer line removed; registry row and Status set to done.
+#### Verification
+`git diff` of `AGENTS.md` shows the one removed line only.
+#### Notes
+None.
 
 ## Management Notes
 ### Follow-up Candidates
