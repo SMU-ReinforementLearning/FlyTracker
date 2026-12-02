@@ -64,6 +64,7 @@
      branch cannot be edited afterwards (git-rules.md, post-PR cleanup gate). -->
 - `103-feature-aimer-v2-finetune-env7` — `docs/issues/feature/103-feature-aimer-v2-finetune-env7.md` — 조준기 v2를 환경 버전 7에서 fine-tuning하기
 - `108-feature-shot-phase-aimer-net` — `docs/issues/feature/108-feature-shot-phase-aimer-net.md` — 쏘는 동안만 조준을 맡는 네트워크를 학습해 조준기 v2에 붙이기
+- `116-docs-env-aimer-summary-state-obs-fix` — `docs/issues/docs/116-docs-env-aimer-summary-state-obs-fix.md` — 환경과 포획기 정리 문서의 state, 관측, 판정 설명 고치기
 
 ## Environment (repo slot)
 
